@@ -1,3 +1,21 @@
+/* ==============================
+   FELIX MOTOR HUB
+   Premium Navy & Gold Theme
+================================ */
+
+:root {
+  --navy: #071629;
+  --navy-light: #142e4c;
+  --gold: #e9b949;
+  --gold-dark: #c99728;
+  --white: #ffffff;
+  --background: #f4f6f9;
+  --text: #172033;
+  --muted: #697386;
+  --border: #e1e5eb;
+  --success: #16834a;
+  --danger: #d93636;
+}
 
 * {
   margin: 0;
@@ -5,132 +23,398 @@
   box-sizing: border-box;
 }
 
-body {
-  font-family: Arial, sans-serif;
-  background: #f5f6f8;
-  color: #172033;
+html {
+  scroll-behavior: smooth;
 }
 
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  transition: 0.2s ease;
+}
+
+/* NAVIGATION */
+
 .navbar {
-  background: #101827;
-  color: white;
-  padding: 22px 7%;
+  background: var(--navy);
+  color: var(--white);
+  padding: 20px 6%;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 20px;
+  position: relative;
+  z-index: 10;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.15);
 }
 
 .navbar h2 {
-  color: #e9b949;
-  letter-spacing: 1px;
+  color: var(--gold);
+  letter-spacing: 1.5px;
+  font-size: 23px;
+  font-weight: 800;
 }
 
 .navbar nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 25px;
 }
 
 .navbar a {
-  color: white;
+  color: var(--white);
   text-decoration: none;
   font-size: 14px;
+  font-weight: 600;
 }
 
 .navbar a:hover {
-  color: #e9b949;
+  color: var(--gold);
 }
+
+.navbar button {
+  background: var(--gold);
+  color: var(--navy);
+  border: none;
+  border-radius: 6px;
+  padding: 9px 17px;
+  font-weight: bold;
+}
+
+.navbar button:hover {
+  background: var(--gold-dark);
+}
+
+/* HERO SECTION */
 
 .hero {
-  background: linear-gradient(120deg, #101827, #263b59);
-  color: white;
-  padding: 110px 8%;
-  min-height: 470px;
-}
-
-.tagline {
-  color: #e9b949;
-  font-weight: bold;
-  letter-spacing: 3px;
-  margin-bottom: 20px;
+  background: linear-gradient(120deg, var(--navy), var(--navy-light));
+  color: var(--white);
+  padding: 65px 6%;
+  margin: 25px auto;
+  width: 94%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 35px rgba(7, 22, 41, 0.15);
 }
 
 .hero h1 {
-  font-size: clamp(36px, 5vw, 58px);
+  font-size: clamp(35px, 5vw, 58px);
   line-height: 1.15;
   margin-bottom: 20px;
+  font-weight: 800;
 }
 
 .hero p {
-  line-height: 1.7;
+  line-height: 1.8;
   max-width: 550px;
+  color: #e1e8f0;
+  margin-bottom: 15px;
 }
 
-.hero-buttons {
-  display: flex;
-  gap: 15px;
-  flex-wrap: wrap;
-  margin-top: 30px;
+.tagline {
+  color: var(--gold);
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 18px;
 }
+
+/* BUTTONS */
 
 .primary-btn,
 .secondary-btn {
   display: inline-block;
-  padding: 14px 25px;
-  border-radius: 5px;
+  padding: 13px 24px;
+  border-radius: 6px;
   text-decoration: none;
   font-weight: bold;
+  transition: 0.25s ease;
 }
 
 .primary-btn {
-  background: #e9b949;
-  color: #101827;
+  background: var(--gold);
+  color: var(--navy);
+  border: 1px solid var(--gold);
+}
+
+.primary-btn:hover {
+  background: var(--gold-dark);
+  border-color: var(--gold-dark);
+  transform: translateY(-2px);
 }
 
 .secondary-btn {
-  border: 1px solid white;
-  color: white;
+  background: transparent;
+  color: var(--white);
+  border: 1px solid var(--white);
 }
+
+.secondary-btn:hover {
+  background: var(--white);
+  color: var(--navy);
+}
+
+button.primary-btn,
+button.secondary-btn {
+  cursor: pointer;
+}
+
+/* GENERAL SECTIONS */
 
 .listings,
 .seller {
-  padding: 75px 8%;
+  padding: 65px 6%;
   text-align: center;
 }
 
 .listings h2,
 .seller h2 {
-  font-size: 30px;
+  font-size: clamp(25px, 3vw, 34px);
+  color: var(--navy);
   margin-bottom: 15px;
 }
 
-.empty-listing {
-  margin-top: 30px;
-  padding: 55px 20px;
-  background: white;
-  border-radius: 10px;
-  color: #697386;
+.listings p,
+.seller p {
+  color: var(--muted);
 }
 
+/* SEARCH AND FILTERS */
+
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 30px auto;
+  justify-content: center;
+  max-width: 1200px;
+}
+
+.search-filters input,
+.search-filters select {
+  flex: 1 1 160px;
+  min-width: 140px;
+}
+
+/* FORMS AND INPUTS */
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--text);
+  outline: none;
+  transition: border 0.2s ease, box-shadow 0.2s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--gold-dark);
+  box-shadow: 0 0 0 3px rgba(233, 185, 73, 0.16);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #9aa3b2;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+input[type="file"] {
+  padding: 10px;
+  background: #f8f9fb;
+}
+
+/* FORM BUTTONS */
+
+button {
+  border: none;
+  border-radius: 6px;
+  padding: 11px 18px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+button:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+form button {
+  background: var(--navy);
+  color: var(--white);
+}
+
+form button:hover {
+  background: var(--navy-light);
+}
+
+/* SELLER AND ACCOUNT SECTIONS */
+
 .seller {
-  background: white;
+  background: var(--white);
+  margin: 25px auto;
+  width: 94%;
+  border-radius: 12px;
+  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.04);
+}
+
+.seller form {
+  max-width: 650px;
+  margin: 25px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
 }
 
 .seller .primary-btn {
-  margin-top: 25px;
+  margin-top: 15px;
 }
+
+/* VEHICLE LISTINGS */
+
+.empty-listing {
+  margin: 30px auto;
+  padding: 45px 20px;
+  background: var(--white);
+  border-radius: 10px;
+  color: var(--muted);
+  max-width: 900px;
+  border: 1px solid var(--border);
+}
+
+/* VEHICLE CARDS - GENERAL SUPPORT */
+
+.vehicle-grid,
+.listing-grid,
+.vehicles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+  max-width: 1250px;
+  margin: 30px auto;
+  text-align: left;
+}
+
+.vehicle-card,
+.listing-card,
+.vehicle-item {
+  background: var(--white);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.05);
+  transition: 0.25s ease;
+}
+
+.vehicle-card:hover,
+.listing-card:hover,
+.vehicle-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.09);
+}
+
+.vehicle-card img,
+.listing-card img,
+.vehicle-item img {
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+}
+
+.vehicle-card h3,
+.listing-card h3,
+.vehicle-item h3 {
+  color: var(--navy);
+  margin: 15px;
+}
+
+.vehicle-card p,
+.listing-card p,
+.vehicle-item p {
+  margin: 8px 15px;
+  color: var(--muted);
+}
+
+.vehicle-card button,
+.listing-card button,
+.vehicle-item button {
+  margin: 10px 15px 15px;
+}
+
+/* STATUS LABELS */
+
+.status {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.status.active {
+  background: #e4f7ec;
+  color: var(--success);
+}
+
+.status.paused {
+  background: #fff3d7;
+  color: #986600;
+}
+
+.status.sold,
+.status.rented {
+  background: #fce8e8;
+  color: var(--danger);
+}
+
+/* FOOTER */
 
 footer {
-  background: #101827;
-  color: white;
+  background: var(--navy);
+  color: var(--white);
   text-align: center;
-  padding: 25px;
+  padding: 30px 20px;
+  margin-top: 40px;
 }
 
-@media (max-width: 650px) {
+footer p {
+  color: #d4dce7;
+  font-size: 14px;
+}
+
+/* RESPONSIVE DESIGN */
+
+@media (max-width: 768px) {
   .navbar {
+    padding: 18px 5%;
     flex-direction: column;
     text-align: center;
   }
@@ -141,6 +425,55 @@ footer {
   }
 
   .hero {
-    padding: 75px 7%;
+    width: 94%;
+    padding: 40px 6%;
+    margin: 15px auto;
+  }
+
+  .listings,
+  .seller {
+    padding: 45px 5%;
+  }
+
+  .vehicle-grid,
+  .listing-grid,
+  .vehicles-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar h2 {
+    font-size: 20px;
+  }
+
+  .navbar nav {
+    gap: 12px;
+  }
+
+  .navbar a {
+    font-size: 13px;
+  }
+
+  .hero h1 {
+    font-size: 35px;
+  }
+
+  .hero {
+    padding: 35px 6%;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    padding: 12px 17px;
+  }
+
+  .search-filters {
+    flex-direction: column;
+  }
+
+  .search-filters input,
+  .search-filters select {
+    width: 100%;
   }
 }
