@@ -3,8 +3,13 @@ import { supabase } from './lib/supabase';
 
 function App() {
   const [user, setUser] = useState<any>(null);
+  const [databaseRole, setDatabaseRole] = useState<string | null>(null);
+
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [myVehicles, setMyVehicles] = useState<any[]>([]);
+  const [adminVehicles, setAdminVehicles] = useState<any[]>([]);
+  const [adminUsers, setAdminUsers] = useState<any[]>([]);
+
   const [isRegistering, setIsRegistering] = useState(false);
 
   const [name, setName] = useState('');
@@ -45,6 +50,7 @@ function App() {
   const [loading, setLoading] = useState(false);
 
   const accountRole = user?.user_metadata?.role;
+  const isAdmin = databaseRole === 'admin';
 
   async function loadVehicles() {
     const { data, error } = await supabase
@@ -72,60 +78,52 @@ function App() {
     if (!error && data) setMyVehicles(data);
   }
 
+  async function loadAdminData() {
+    if (!isAdmin) return;
+
+    const [usersResult, vehiclesResult] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false }),
+
+      supabase
+        .from('vehicles')
+        .select('*')
+        .order('created_at', { ascending: false }),
+    ]);
+
+    if (usersResult.error) {
+      setMessage('Users: ' + usersResult.error.message);
+    } else {
+      setAdminUsers(usersResult.data || []);
+    }
+
+    if (vehiclesResult.error) {
+      setMessage('Admin listings: ' + vehiclesResult.error.message);
+    } else {
+      setAdminVehicles(vehiclesResult.data || []);
+    }
+  }
+
   const filteredVehicles = vehicles.filter(vehicle => {
     const searchText = search.toLowerCase().trim();
 
     const vehicleText =
       `${vehicle.make} ${vehicle.model} ${vehicle.year}`.toLowerCase();
 
-    const matchesSearch = vehicleText.includes(searchText);
-
-    const matchesLocation = (vehicle.location || '')
-      .toLowerCase()
-      .includes(filterLocation.toLowerCase().trim());
-
-    const matchesType =
-      filterType === 'all' || vehicle.listing_type === filterType;
-
-    const matchesMinPrice =
-      !minPrice || Number(vehicle.price) >= Number(minPrice);
-
-    const matchesMaxPrice =
-      !maxPrice || Number(vehicle.price) <= Number(maxPrice);
-
-    const matchesMinYear =
-      !minYear || Number(vehicle.year) >= Number(minYear);
-
-    const matchesMaxYear =
-      !maxYear || Number(vehicle.year) <= Number(maxYear);
-
-    const matchesFuel =
-      filterFuel === 'all' || vehicle.fuel_type === filterFuel;
-
-    const matchesTransmission =
-      filterTransmission === 'all' ||
-      vehicle.transmission === filterTransmission;
-
-    const matchesDrivetrain =
-      filterDrivetrain === 'all' ||
-      vehicle.drivetrain === filterDrivetrain;
-
-    const matchesCondition =
-      filterCondition === 'all' ||
-      vehicle.condition === filterCondition;
-
     return (
-      matchesSearch &&
-      matchesLocation &&
-      matchesType &&
-      matchesMinPrice &&
-      matchesMaxPrice &&
-      matchesMinYear &&
-      matchesMaxYear &&
-      matchesFuel &&
-      matchesTransmission &&
-      matchesDrivetrain &&
-      matchesCondition
+      vehicleText.includes(searchText) &&
+      (vehicle.location || '').toLowerCase().includes(filterLocation.toLowerCase().trim()) &&
+      (filterType === 'all' || vehicle.listing_type === filterType) &&
+      (!minPrice || Number(vehicle.price) >= Number(minPrice)) &&
+      (!maxPrice || Number(vehicle.price) <= Number(maxPrice)) &&
+      (!minYear || Number(vehicle.year) >= Number(minYear)) &&
+      (!maxYear || Number(vehicle.year) <= Number(maxYear)) &&
+      (filterFuel === 'all' || vehicle.fuel_type === filterFuel) &&
+      (filterTransmission === 'all' || vehicle.transmission === filterTransmission) &&
+      (filterDrivetrain === 'all' || vehicle.drivetrain === filterDrivetrain) &&
+      (filterCondition === 'all' || vehicle.condition === filterCondition)
     );
   });
 
@@ -135,7 +133,9 @@ function App() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, session) => setUser(session?.user ?? null)
+      (_event, session) => {
+        setUser(session?.user ?? null);
+      }
     );
 
     loadVehicles();
@@ -143,9 +143,52 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  // Retrieve the user's role securely from Supabase.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRole() {
+      if (!user) {
+        setDatabaseRole(null);
+        setAdminUsers([]);
+        setAdminVehicles([]);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (!cancelled) {
+        if (error) {
+          setDatabaseRole(null);
+        } else {
+          setDatabaseRole(data?.role ?? null);
+        }
+      }
+    }
+
+    loadRole();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   useEffect(() => {
     loadMyVehicles();
   }, [user]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadAdminData();
+    } else {
+      setAdminUsers([]);
+      setAdminVehicles([]);
+    }
+  }, [isAdmin]);
 
   async function handleAccount(e: FormEvent) {
     e.preventDefault();
@@ -193,6 +236,7 @@ function App() {
   async function logout() {
     await supabase.auth.signOut();
     setUser(null);
+    setDatabaseRole(null);
     setMessage('You have logged out.');
   }
 
@@ -391,6 +435,54 @@ function App() {
     setLoading(false);
   }
 
+  // ADMIN: Update any vehicle listing.
+  async function adminChangeStatus(id: string, status: string) {
+    if (!isAdmin) return;
+
+    setLoading(true);
+
+    const { error } = await supabase
+      .from('vehicles')
+      .update({ status })
+      .eq('id', id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Admin: vehicle status updated.');
+      await loadVehicles();
+      await loadAdminData();
+    }
+
+    setLoading(false);
+  }
+
+  // ADMIN: Delete any vehicle listing.
+  async function adminDeleteVehicle(id: string) {
+    if (!isAdmin) return;
+
+    if (!window.confirm('Admin: permanently delete this vehicle listing?')) {
+      return;
+    }
+
+    setLoading(true);
+
+    const { error } = await supabase
+      .from('vehicles')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Admin: vehicle listing deleted.');
+      await loadVehicles();
+      await loadAdminData();
+    }
+
+    setLoading(false);
+  }
+
   function clearFilters() {
     setSearch('');
     setFilterLocation('');
@@ -405,6 +497,31 @@ function App() {
     setFilterCondition('all');
   }
 
+  const adminActive = adminVehicles.filter(v => v.status === 'active').length;
+  const adminPaused = adminVehicles.filter(v => v.status === 'paused').length;
+  const adminSold = adminVehicles.filter(v => v.status === 'sold').length;
+  const adminRented = adminVehicles.filter(v => v.status === 'rented').length;
+
+  const cardStyle: React.CSSProperties = {
+    background: '#ffffff',
+    color: '#071629',
+    padding: '22px',
+    borderRadius: '12px',
+    border: '1px solid #e1e5eb',
+    boxShadow: '0 3px 12px rgba(0,0,0,0.05)',
+  };
+
+  const goldButton: React.CSSProperties = {
+    background: '#d5ad55',
+    color: '#071629',
+    padding: '10px 15px',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: 'bold',
+    margin: '4px',
+  };
+
   return (
     <div>
       <header className="navbar">
@@ -414,13 +531,14 @@ function App() {
           <a href="#buy">Buy Cars</a>
           <a href="#rent">Rent Cars</a>
           <a href="#sell">Sell Your Car</a>
+          {isAdmin && <a href="#admin">Admin Dashboard</a>}
           <a href="#account">{user ? 'My Account' : 'Login'}</a>
           {user && <button onClick={logout}>Logout</button>}
         </nav>
       </header>
 
       <main>
-        {/* HOMEPAGE HERO BANNER */}
+        {/* HOMEPAGE HERO */}
         <section
           className="hero"
           style={{
@@ -438,11 +556,7 @@ function App() {
             margin: '25px auto',
           }}
         >
-          <div style={{
-            flex: '1 1 300px',
-            position: 'relative',
-            zIndex: 2,
-          }}>
+          <div style={{ flex: '1 1 300px', position: 'relative', zIndex: 2 }}>
             <p style={{
               color: '#d5ad55',
               fontWeight: 'bold',
@@ -479,34 +593,28 @@ function App() {
               gap: '12px',
               marginTop: '28px',
             }}>
-              <a
-                href="#buy"
-                style={{
-                  display: 'inline-block',
-                  background: '#d5ad55',
-                  color: '#071629',
-                  padding: '15px 25px',
-                  borderRadius: '7px',
-                  textDecoration: 'none',
-                  fontWeight: 'bold',
-                }}
-              >
+              <a href="#buy" style={{
+                display: 'inline-block',
+                background: '#d5ad55',
+                color: '#071629',
+                padding: '15px 25px',
+                borderRadius: '7px',
+                textDecoration: 'none',
+                fontWeight: 'bold',
+              }}>
                 Explore Cars
               </a>
 
-              <a
-                href="#sell"
-                style={{
-                  display: 'inline-block',
-                  background: 'transparent',
-                  color: '#ffffff',
-                  padding: '14px 25px',
-                  border: '1px solid #d5ad55',
-                  borderRadius: '7px',
-                  textDecoration: 'none',
-                  fontWeight: 'bold',
-                }}
-              >
+              <a href="#sell" style={{
+                display: 'inline-block',
+                background: 'transparent',
+                color: '#ffffff',
+                padding: '14px 25px',
+                border: '1px solid #d5ad55',
+                borderRadius: '7px',
+                textDecoration: 'none',
+                fontWeight: 'bold',
+              }}>
                 List Your Car
               </a>
             </div>
@@ -532,6 +640,7 @@ function App() {
           </div>
         </section>
 
+        {/* ACCOUNT */}
         <section id="account" className="seller">
           <h2>
             {user
@@ -544,7 +653,9 @@ function App() {
           {user ? (
             <div>
               <p>Logged in as: {user.email}</p>
-              <p>Account type: {accountRole || 'Buyer'}</p>
+              <p>
+                Account type: {isAdmin ? 'Administrator' : accountRole || 'Buyer'}
+              </p>
               <button onClick={logout}>Logout</button>
             </div>
           ) : (
@@ -614,6 +725,233 @@ function App() {
           {message && <p>{message}</p>}
         </section>
 
+        {/* ADMIN DASHBOARD */}
+        {isAdmin && (
+          <section
+            id="admin"
+            style={{
+              background: '#f1f4f8',
+              color: '#071629',
+              padding: '35px 5%',
+              margin: '30px auto',
+              borderRadius: '15px',
+            }}
+          >
+            <div style={{
+              background: '#071629',
+              color: '#ffffff',
+              padding: '25px',
+              borderRadius: '12px',
+              marginBottom: '25px',
+            }}>
+              <p style={{
+                color: '#d5ad55',
+                letterSpacing: '3px',
+                fontWeight: 'bold',
+              }}>
+                FELIX MOTOR HUB
+              </p>
+
+              <h1 style={{ color: '#ffffff', marginBottom: '8px' }}>
+                Admin Dashboard
+              </h1>
+
+              <p>Welcome, Administrator.</p>
+              <p>Signed in as: {user?.email}</p>
+
+              <button
+                style={goldButton}
+                onClick={loadAdminData}
+                disabled={loading}
+              >
+                Refresh Dashboard
+              </button>
+            </div>
+
+            <h2>Marketplace Overview</h2>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '15px',
+              margin: '20px 0 35px',
+            }}>
+              <div style={cardStyle}>
+                <p>Total Registered Users</p>
+                <h1>{adminUsers.length}</h1>
+              </div>
+
+              <div style={cardStyle}>
+                <p>Total Vehicle Listings</p>
+                <h1>{adminVehicles.length}</h1>
+              </div>
+
+              <div style={cardStyle}>
+                <p>Active Listings</p>
+                <h1>{adminActive}</h1>
+              </div>
+
+              <div style={cardStyle}>
+                <p>Paused Listings</p>
+                <h1>{adminPaused}</h1>
+              </div>
+
+              <div style={cardStyle}>
+                <p>Vehicles Sold</p>
+                <h1>{adminSold}</h1>
+              </div>
+
+              <div style={cardStyle}>
+                <p>Vehicles Rented</p>
+                <h1>{adminRented}</h1>
+              </div>
+            </div>
+
+            <h2>Registered Users ({adminUsers.length})</h2>
+
+            <div style={{ overflowX: 'auto', marginBottom: '35px' }}>
+              <table style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                background: '#ffffff',
+                color: '#071629',
+                minWidth: '500px',
+              }}>
+                <thead>
+                  <tr style={{ background: '#071629', color: '#ffffff' }}>
+                    <th style={{ padding: '13px', textAlign: 'left' }}>Name</th>
+                    <th style={{ padding: '13px', textAlign: 'left' }}>Email</th>
+                    <th style={{ padding: '13px', textAlign: 'left' }}>Joined</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {adminUsers.map(profile => (
+                    <tr key={profile.id} style={{ borderBottom: '1px solid #ddd' }}>
+                      <td style={{ padding: '13px' }}>
+                        {profile.full_name || 'Not provided'}
+                      </td>
+                      <td style={{ padding: '13px' }}>
+                        {profile.email || 'Not provided'}
+                      </td>
+                      <td style={{ padding: '13px' }}>
+                        {profile.created_at
+                          ? new Date(profile.created_at).toLocaleDateString()
+                          : 'Not available'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {adminUsers.length === 0 && (
+                <p>No registered user profiles found.</p>
+              )}
+            </div>
+
+            <h2>Manage All Vehicle Listings ({adminVehicles.length})</h2>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: '20px',
+            }}>
+              {adminVehicles.map(vehicle => (
+                <article key={vehicle.id} style={cardStyle}>
+                  {vehicle.image_urls?.[0] && (
+                    <img
+                      src={vehicle.image_urls[0]}
+                      alt={`${vehicle.make} ${vehicle.model}`}
+                      style={{
+                        width: '100%',
+                        height: '180px',
+                        objectFit: 'cover',
+                        borderRadius: '8px',
+                      }}
+                    />
+                  )}
+
+                  <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+
+                  <h3 style={{ color: '#bd8b2c' }}>
+                    KSh {Number(vehicle.price).toLocaleString()}
+                  </h3>
+
+                  <p>Location: {vehicle.location}</p>
+                  <p>Listing: {vehicle.listing_type}</p>
+                  <p>Seller ID: {vehicle.seller_id}</p>
+                  <p>
+                    Status: <strong>{vehicle.status}</strong>
+                  </p>
+
+                  <div style={{ marginTop: '12px' }}>
+                    {vehicle.status !== 'active' && (
+                      <button
+                        style={goldButton}
+                        onClick={() => adminChangeStatus(vehicle.id, 'active')}
+                        disabled={loading}
+                      >
+                        Activate
+                      </button>
+                    )}
+
+                    {vehicle.status === 'active' && (
+                      <button
+                        style={{ ...goldButton, background: '#e7a33e' }}
+                        onClick={() => adminChangeStatus(vehicle.id, 'paused')}
+                        disabled={loading}
+                      >
+                        Pause
+                      </button>
+                    )}
+
+                    <button
+                      style={{ ...goldButton, background: '#b91c1c', color: '#fff' }}
+                      onClick={() => adminDeleteVehicle(vehicle.id)}
+                      disabled={loading}
+                    >
+                      Delete Listing
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {adminVehicles.length === 0 && (
+              <p>No vehicle listings found.</p>
+            )}
+
+            <div style={{
+              ...cardStyle,
+              marginTop: '35px',
+              borderLeft: '5px solid #d5ad55',
+            }}>
+              <h2>Payments & Subscriptions</h2>
+              <p>
+                Payment monitoring will appear here once the payment system
+                is integrated.
+              </p>
+              <p>
+                M-Pesa and Visa/Mastercard integration is not yet active.
+              </p>
+            </div>
+
+            <div style={{
+              ...cardStyle,
+              marginTop: '20px',
+              borderLeft: '5px solid #b91c1c',
+            }}>
+              <h2>User Account Management</h2>
+              <p>
+                User account suspension and deletion require a secure
+                server-side administrative function. These controls are
+                not enabled yet.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* SELLER DASHBOARD */}
         <section id="sell" className="seller">
           <h2>Seller Dashboard</h2>
 
@@ -657,13 +995,9 @@ function App() {
                 </p>
 
                 <p>
-                  <input
-                    type="tel"
-                    placeholder="WhatsApp number (e.g. 0712345678)"
+                  <input type="tel" placeholder="WhatsApp number (e.g. 0712345678)"
                     value={sellerPhone}
-                    onChange={e => setSellerPhone(e.target.value)}
-                    required
-                  />
+                    onChange={e => setSellerPhone(e.target.value)} required />
                 </p>
 
                 <p>
@@ -738,7 +1072,7 @@ function App() {
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                gap: '20px'
+                gap: '20px',
               }}>
                 {myVehicles.map(vehicle => (
                   <article key={vehicle.id} className="empty-listing"
@@ -872,23 +1206,16 @@ function App() {
           )}
         </section>
 
+        {/* PUBLIC VEHICLE SEARCH */}
         <section id="buy" className="listings">
           <h2>Find Your Vehicle</h2>
 
           <div className="search-filters">
-            <input
-              type="text"
-              placeholder="Search make or model..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
+            <input type="text" placeholder="Search make or model..."
+              value={search} onChange={e => setSearch(e.target.value)} />
 
-            <input
-              type="text"
-              placeholder="Filter by location..."
-              value={filterLocation}
-              onChange={e => setFilterLocation(e.target.value)}
-            />
+            <input type="text" placeholder="Filter by location..."
+              value={filterLocation} onChange={e => setFilterLocation(e.target.value)} />
 
             <select value={filterType} onChange={e => setFilterType(e.target.value)}>
               <option value="all">All Listings</option>
@@ -896,33 +1223,17 @@ function App() {
               <option value="rent">For Rent</option>
             </select>
 
-            <input
-              type="number"
-              placeholder="Minimum price (KSh)"
-              value={minPrice}
-              onChange={e => setMinPrice(e.target.value)}
-            />
+            <input type="number" placeholder="Minimum price (KSh)"
+              value={minPrice} onChange={e => setMinPrice(e.target.value)} />
 
-            <input
-              type="number"
-              placeholder="Maximum price (KSh)"
-              value={maxPrice}
-              onChange={e => setMaxPrice(e.target.value)}
-            />
+            <input type="number" placeholder="Maximum price (KSh)"
+              value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
 
-            <input
-              type="number"
-              placeholder="Year from"
-              value={minYear}
-              onChange={e => setMinYear(e.target.value)}
-            />
+            <input type="number" placeholder="Year from"
+              value={minYear} onChange={e => setMinYear(e.target.value)} />
 
-            <input
-              type="number"
-              placeholder="Year to"
-              value={maxYear}
-              onChange={e => setMaxYear(e.target.value)}
-            />
+            <input type="number" placeholder="Year to"
+              value={maxYear} onChange={e => setMaxYear(e.target.value)} />
 
             <select value={filterFuel} onChange={e => setFilterFuel(e.target.value)}>
               <option value="all">All Fuel Types</option>
@@ -970,7 +1281,7 @@ function App() {
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '24px'
+            gap: '24px',
           }}>
             {filteredVehicles.map(vehicle => (
               <article key={vehicle.id} className="empty-listing"
@@ -984,7 +1295,7 @@ function App() {
                       width: '100%',
                       height: '210px',
                       objectFit: 'cover',
-                      borderRadius: '8px'
+                      borderRadius: '8px',
                     }}
                   />
                 ) : (
@@ -993,7 +1304,7 @@ function App() {
                     background: '#e9edf2',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
+                    justifyContent: 'center',
                   }}>
                     Vehicle Photo
                   </div>
@@ -1008,9 +1319,11 @@ function App() {
                 </h2>
 
                 <p>📍 {vehicle.location}</p>
+
                 {vehicle.mileage && (
                   <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>
                 )}
+
                 <p>Condition: {vehicle.condition || 'Not specified'}</p>
                 <p>Fuel: {vehicle.fuel_type || 'Not specified'}</p>
                 <p>Transmission: {vehicle.transmission || 'Not specified'}</p>
@@ -1030,7 +1343,7 @@ function App() {
                       padding: '12px',
                       borderRadius: '8px',
                       textDecoration: 'none',
-                      fontWeight: 'bold'
+                      fontWeight: 'bold',
                     }}
                   >
                     Contact Seller on WhatsApp
