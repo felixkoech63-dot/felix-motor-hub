@@ -2,14 +2,31 @@ import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
 
 function App() {
-  const [mode, setMode] = useState<'login' | 'signup'>('signup');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('buyer');
   const [user, setUser] = useState<any>(null);
+  const [vehicles, setVehicles] = useState<any[]>([]);
+  const [make, setMake] = useState('');
+  const [model, setModel] = useState('');
+  const [year, setYear] = useState('2020');
+  const [price, setPrice] = useState('');
+  const [mileage, setMileage] = useState('');
+  const [location, setLocation] = useState('');
+  const [description, setDescription] = useState('');
+  const [listingType, setListingType] = useState('sale');
+  const [images, setImages] = useState<File[]>([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const role = user?.user_metadata?.role;
+
+  async function loadVehicles() {
+    const { data } = await supabase
+      .from('vehicles')
+      .select('*')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false });
+
+    if (data) setVehicles(data);
+  }
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -20,51 +37,84 @@ function App() {
       (_event, session) => setUser(session?.user ?? null)
     );
 
+    loadVehicles();
+
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function logout() {
+    await supabase.auth.signOut();
+    setUser(null);
+    setMessage('You have logged out.');
+  }
+
+  async function addVehicle(e: React.FormEvent) {
     e.preventDefault();
+
+    if (!user) {
+      setMessage('Please log in first.');
+      return;
+    }
+
+    if (role !== 'seller' && role !== 'dealer') {
+      setMessage('Only seller and dealer accounts can list vehicles.');
+      return;
+    }
+
     setLoading(true);
     setMessage('');
 
     try {
-      if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { full_name: name, role },
-            emailRedirectTo: window.location.origin,
-          },
-        });
+      const imageUrls: string[] = [];
 
-        if (error) throw error;
+      for (const file of images) {
+        const filePath =
+          `${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '-')}`;
 
-        if (!data.session) {
-          setMessage('Account created! Please check your email to confirm your account.');
-        } else {
-          setMessage('Account created successfully!');
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        const { error: uploadError } = await supabase.storage
+          .from('vehicle-images')
+          .upload(filePath, file);
 
-        if (error) throw error;
-        setMessage('Login successful!');
+        if (uploadError) throw uploadError;
+
+        const { data } = supabase.storage
+          .from('vehicle-images')
+          .getPublicUrl(filePath);
+
+        imageUrls.push(data.publicUrl);
       }
+
+      const { error } = await supabase.from('vehicles').insert({
+        seller_id: user.id,
+        make,
+        model,
+        year: Number(year),
+        price: Number(price),
+        mileage: mileage ? Number(mileage) : null,
+        location,
+        description,
+        listing_type: listingType,
+        image_urls: imageUrls,
+        status: 'active',
+      });
+
+      if (error) throw error;
+
+      setMessage('Vehicle listed successfully!');
+      setMake('');
+      setModel('');
+      setPrice('');
+      setMileage('');
+      setLocation('');
+      setDescription('');
+      setImages([]);
+
+      await loadVehicles();
     } catch (error: any) {
       setMessage(error.message);
     } finally {
       setLoading(false);
     }
-  }
-
-  async function logout() {
-    await supabase.auth.signOut();
-    setMessage('You have logged out.');
   }
 
   return (
@@ -74,7 +124,12 @@ function App() {
         <nav>
           <a href="#buy">Buy Cars</a>
           <a href="#rent">Rent Cars</a>
-          <a href="#account">My Account</a>
+          <a href="#sell">Sell Your Car</a>
+          {user ? (
+            <button onClick={logout}>Logout</button>
+          ) : (
+            <a href="#account">Login</a>
+          )}
         </nav>
       </header>
 
@@ -85,80 +140,138 @@ function App() {
           <p>Discover vehicles from sellers and dealers across Kenya.</p>
           <div className="hero-buttons">
             <a href="#buy" className="primary-btn">Explore Cars</a>
-            <a href="#account" className="secondary-btn">Create Account</a>
+            <a href="#sell" className="secondary-btn">List Your Car</a>
           </div>
         </section>
 
-        <section id="buy" className="listings">
-          <h2>Explore Vehicles</h2>
-          <p>Find your perfect car on Felix Motor Hub.</p>
-          <div className="empty-listing">Car listings will appear here.</div>
-        </section>
+        <section id="sell" className="seller">
+          <h2>Seller Dashboard</h2>
 
-        <section id="account" className="seller">
-          <h2>{user ? 'Your Account' : 'Join Felix Motor Hub'}</h2>
-
-          {user ? (
-            <div>
-              <p>Welcome, {user.email}!</p>
-              <button onClick={logout}>Logout</button>
-            </div>
+          {!user ? (
+            <p>Please log in to access your seller dashboard.</p>
+          ) : role !== 'seller' && role !== 'dealer' ? (
+            <p>Your account is registered as a buyer. Create a seller or dealer account to list vehicles.</p>
           ) : (
-            <div style={{ maxWidth: '420px', margin: '20px auto' }}>
-              <div>
-                <button onClick={() => setMode('signup')}>Create Account</button>
-                <button onClick={() => setMode('login')}>Login</button>
-              </div>
+            <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
+              <h3>Add a Vehicle</h3>
 
-              <form onSubmit={handleSubmit}>
-                {mode === 'signup' && (
-                  <>
-                    <p>
-                      <input
-                        placeholder="Full name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                      />
-                    </p>
+              <p>
+                <input
+                  placeholder="Car make (e.g. Toyota)"
+                  value={make}
+                  onChange={e => setMake(e.target.value)}
+                  required
+                />
+              </p>
 
-                    <p>
-                      <select value={role} onChange={(e) => setRole(e.target.value)}>
-                        <option value="buyer">Buyer</option>
-                        <option value="seller">Seller</option>
-                        <option value="dealer">Dealer</option>
-                      </select>
-                    </p>
-                  </>
-                )}
+              <p>
+                <input
+                  placeholder="Car model (e.g. Crown Athlete)"
+                  value={model}
+                  onChange={e => setModel(e.target.value)}
+                  required
+                />
+              </p>
 
-                <p>
-                  <input
-                    type="email"
-                    placeholder="Email address"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </p>
+              <p>
+                <input
+                  type="number"
+                  placeholder="Year"
+                  value={year}
+                  onChange={e => setYear(e.target.value)}
+                  required
+                />
+              </p>
 
-                <p>
-                  <input
-                    type="password"
-                    placeholder="Password (at least 6 characters)"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    minLength={6}
-                    required
-                  />
-                </p>
+              <p>
+                <input
+                  type="number"
+                  placeholder="Price in KSh"
+                  value={price}
+                  onChange={e => setPrice(e.target.value)}
+                  required
+                />
+              </p>
 
-                <button type="submit" disabled={loading}>
-                  {loading ? 'Please wait...' : mode === 'signup' ? 'Create Account' : 'Login'}
-                </button>
-              </form>
+              <p>
+                <input
+                  type="number"
+                  placeholder="Mileage in kilometres"
+                  value={mileage}
+                  onChange={e => setMileage(e.target.value)}
+                />
+              </p>
+
+              <p>
+                <input
+                  placeholder="Location (e.g. Nairobi)"
+                  value={location}
+                  onChange={e => setLocation(e.target.value)}
+                  required
+                />
+              </p>
+
+              <p>
+                <select
+                  value={listingType}
+                  onChange={e => setListingType(e.target.value)}
+                >
+                  <option value="sale">For Sale</option>
+                  <option value="rent">For Rent</option>
+                </select>
+              </p>
+
+              <p>
+                <textarea
+                  placeholder="Describe the vehicle"
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  rows={5}
+                />
+              </p>
+
+              <p>
+                <label>Upload vehicle photos:</label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={e => setImages(Array.from(e.target.files || []))}
+                />
+              </p>
+
+              <button type="submit" disabled={loading}>
+                {loading ? 'Publishing...' : 'Publish Vehicle'}
+              </button>
 
               {message && <p>{message}</p>}
+            </form>
+          )}
+        </section>
+
+        <section id="buy" className="listings">
+          <h2>Available Vehicles</h2>
+
+          {vehicles.length === 0 ? (
+            <p>No vehicles listed yet.</p>
+          ) : (
+            <div>
+              {vehicles.map(vehicle => (
+                <article key={vehicle.id} className="empty-listing">
+                  {vehicle.image_urls?.[0] && (
+                    <img
+                      src={vehicle.image_urls[0]}
+                      alt={`${vehicle.make} ${vehicle.model}`}
+                      style={{ width: '100%', maxWidth: '350px' }}
+                    />
+                  )}
+                  <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+                  <p>KSh {Number(vehicle.price).toLocaleString()}</p>
+                  <p>{vehicle.location}</p>
+                  <p>{vehicle.listing_type === 'sale' ? 'For Sale' : 'For Rent'}</p>
+                  <p>{vehicle.description}</p>
+                </article>
+              ))}
             </div>
           )}
         </section>
