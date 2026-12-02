@@ -27,7 +27,6 @@ function App() {
   const [drivetrain, setDrivetrain] = useState('FWD');
   const [images, setImages] = useState<File[]>([]);
 
-  // Search filters
   const [search, setSearch] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
   const [filterType, setFilterType] = useState('all');
@@ -421,14 +420,115 @@ function App() {
       </header>
 
       <main>
-        <section className="hero">
-          <p className="tagline">KENYA'S CAR MARKETPLACE</p>
-          <h1>Find Your Next Car.<br />Sell or Rent With Ease.</h1>
-          <p>Discover vehicles from sellers and dealers across Kenya.</p>
+        {/* HOMEPAGE HERO BANNER */}
+        <section
+          className="hero"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '25px',
+            padding: '55px 6%',
+            minHeight: '420px',
+            background: 'linear-gradient(120deg, #071629, #142e4c)',
+            color: '#ffffff',
+            overflow: 'hidden',
+            borderRadius: '16px',
+            margin: '25px auto',
+          }}
+        >
+          <div style={{
+            flex: '1 1 300px',
+            position: 'relative',
+            zIndex: 2,
+          }}>
+            <p style={{
+              color: '#d5ad55',
+              fontWeight: 'bold',
+              letterSpacing: '3px',
+              fontSize: '13px',
+            }}>
+              KENYA'S CAR MARKETPLACE
+            </p>
 
-          <div className="hero-buttons">
-            <a href="#buy" className="primary-btn">Explore Cars</a>
-            <a href="#sell" className="secondary-btn">List Your Car</a>
+            <h1 style={{
+              fontSize: 'clamp(34px, 5vw, 58px)',
+              lineHeight: 1.12,
+              margin: '20px 0',
+              color: '#ffffff',
+            }}>
+              Find Your Next Car.
+              <br />
+              Sell or Rent With Ease.
+            </h1>
+
+            <p style={{
+              color: '#d5dce5',
+              fontSize: '17px',
+              lineHeight: 1.7,
+              maxWidth: '480px',
+            }}>
+              Discover quality vehicles from trusted sellers and dealers
+              across Kenya. Your next drive starts here.
+            </p>
+
+            <div style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px',
+              marginTop: '28px',
+            }}>
+              <a
+                href="#buy"
+                style={{
+                  display: 'inline-block',
+                  background: '#d5ad55',
+                  color: '#071629',
+                  padding: '15px 25px',
+                  borderRadius: '7px',
+                  textDecoration: 'none',
+                  fontWeight: 'bold',
+                }}
+              >
+                Explore Cars
+              </a>
+
+              <a
+                href="#sell"
+                style={{
+                  display: 'inline-block',
+                  background: 'transparent',
+                  color: '#ffffff',
+                  padding: '14px 25px',
+                  border: '1px solid #d5ad55',
+                  borderRadius: '7px',
+                  textDecoration: 'none',
+                  fontWeight: 'bold',
+                }}
+              >
+                List Your Car
+              </a>
+            </div>
+          </div>
+
+          <div style={{
+            flex: '1 1 350px',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}>
+            <img
+              src="/felix-motor-hub-hero-car.png"
+              alt="Felix Motor Hub featured car"
+              style={{
+                width: '100%',
+                maxWidth: '650px',
+                maxHeight: '360px',
+                objectFit: 'contain',
+                display: 'block',
+              }}
+            />
           </div>
         </section>
 
