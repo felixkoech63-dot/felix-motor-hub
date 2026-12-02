@@ -17,6 +17,7 @@ function App() {
   const [price, setPrice] = useState('');
   const [mileage, setMileage] = useState('');
   const [location, setLocation] = useState('');
+  const [sellerPhone, setSellerPhone] = useState('');
   const [description, setDescription] = useState('');
   const [listingType, setListingType] = useState('sale');
   const [images, setImages] = useState<File[]>([]);
@@ -43,12 +44,13 @@ function App() {
 
   const filteredVehicles = vehicles.filter(vehicle => {
     const searchText = search.toLowerCase().trim();
+
     const matchesSearch =
       `${vehicle.make} ${vehicle.model} ${vehicle.year}`
         .toLowerCase()
         .includes(searchText);
 
-    const matchesLocation = vehicle.location
+    const matchesLocation = (vehicle.location || '')
       .toLowerCase()
       .includes(filterLocation.toLowerCase().trim());
 
@@ -99,7 +101,7 @@ function App() {
         if (data.session) {
           setMessage('Registration successful! You are now logged in.');
         } else {
-          setMessage('Registration successful! Please check your email and confirm your account before logging in.');
+          setMessage('Registration successful! Please check your email and confirm your account.');
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -168,6 +170,7 @@ function App() {
         price: Number(price),
         mileage: mileage ? Number(mileage) : null,
         location,
+        seller_phone: sellerPhone,
         description,
         listing_type: listingType,
         image_urls: imageUrls,
@@ -182,6 +185,7 @@ function App() {
       setPrice('');
       setMileage('');
       setLocation('');
+      setSellerPhone('');
       setDescription('');
       setImages([]);
 
@@ -193,10 +197,25 @@ function App() {
     }
   }
 
+  function whatsappLink(phone: string, vehicle: any) {
+    let number = (phone || '').replace(/\D/g, '');
+
+    if (number.startsWith('0')) {
+      number = '254' + number.substring(1);
+    }
+
+    const text = encodeURIComponent(
+      `Hello, I'm interested in your ${vehicle.year} ${vehicle.make} ${vehicle.model} listed on Felix Motor Hub. Is it still available?`
+    );
+
+    return `https://wa.me/${number}?text=${text}`;
+  }
+
   return (
     <div>
       <header className="navbar">
         <h2>FELIX MOTOR HUB</h2>
+
         <nav>
           <a href="#buy">Buy Cars</a>
           <a href="#rent">Rent Cars</a>
@@ -211,6 +230,7 @@ function App() {
           <p className="tagline">KENYA'S CAR MARKETPLACE</p>
           <h1>Find Your Next Car.<br />Sell or Rent With Ease.</h1>
           <p>Discover vehicles from sellers and dealers across Kenya.</p>
+
           <div className="hero-buttons">
             <a href="#buy" className="primary-btn">Explore Cars</a>
             <a href="#sell" className="secondary-btn">List Your Car</a>
@@ -218,7 +238,13 @@ function App() {
         </section>
 
         <section id="account" className="seller">
-          <h2>{user ? 'My Account' : isRegistering ? 'Create Your Account' : 'Welcome Back'}</h2>
+          <h2>
+            {user
+              ? 'My Account'
+              : isRegistering
+                ? 'Create Your Account'
+                : 'Welcome Back'}
+          </h2>
 
           {user ? (
             <div>
@@ -299,7 +325,7 @@ function App() {
           {!user ? (
             <p>Please log in to access your seller dashboard.</p>
           ) : accountRole !== 'seller' && accountRole !== 'dealer' ? (
-            <p>Your account is registered as a buyer. Register a seller or dealer account to list vehicles.</p>
+            <p>Your account is registered as a buyer. A seller or dealer account is required to list vehicles.</p>
           ) : (
             <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
               <h3>Add a Vehicle</h3>
@@ -332,6 +358,16 @@ function App() {
               <p>
                 <input placeholder="Location (e.g. Nairobi)" value={location}
                   onChange={e => setLocation(e.target.value)} required />
+              </p>
+
+              <p>
+                <input
+                  type="tel"
+                  placeholder="WhatsApp number (e.g. 0712345678)"
+                  value={sellerPhone}
+                  onChange={e => setSellerPhone(e.target.value)}
+                  required
+                />
               </p>
 
               <p>
@@ -405,34 +441,108 @@ function App() {
 
           <h2>Available Vehicles ({filteredVehicles.length})</h2>
 
-          {filteredVehicles.length === 0 ? (
-            <p>No vehicles match your search.</p>
-          ) : (
-            <div className="vehicle-grid">
-              {filteredVehicles.map(vehicle => (
-                <article key={vehicle.id} className="empty-listing">
-                  {vehicle.image_urls?.[0] && (
-                    <img
-                      src={vehicle.image_urls[0]}
-                      alt={`${vehicle.make} ${vehicle.model}`}
-                      style={{ width: '100%', maxWidth: '350px' }}
-                    />
-                  )}
+          <div className="vehicle-grid" style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: '24px'
+          }}>
+            {filteredVehicles.map(vehicle => (
+              <article
+                key={vehicle.id}
+                className="empty-listing"
+                style={{
+                  border: '1px solid #ddd',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  background: '#fff',
+                  overflow: 'hidden'
+                }}
+              >
+                {vehicle.image_urls?.length > 0 ? (
+                  <img
+                    src={vehicle.image_urls[0]}
+                    alt={`${vehicle.make} ${vehicle.model}`}
+                    style={{
+                      width: '100%',
+                      height: '210px',
+                      objectFit: 'cover',
+                      borderRadius: '8px'
+                    }}
+                  />
+                ) : (
+                  <div style={{
+                    height: '210px',
+                    background: '#e9edf2',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '8px'
+                  }}>
+                    Vehicle Photo
+                  </div>
+                )}
 
-                  <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
-                  <p>KSh {Number(vehicle.price).toLocaleString()}</p>
-                  <p>{vehicle.location}</p>
-                  <p>{vehicle.listing_type === 'sale' ? 'For Sale' : 'For Rent'}</p>
-                  <p>{vehicle.description}</p>
-                </article>
-              ))}
-            </div>
+                <p style={{
+                  display: 'inline-block',
+                  background: vehicle.listing_type === 'sale' ? '#17365d' : '#16834a',
+                  color: '#fff',
+                  padding: '6px 12px',
+                  borderRadius: '20px',
+                  fontSize: '12px'
+                }}>
+                  {vehicle.listing_type === 'sale' ? 'FOR SALE' : 'FOR RENT'}
+                </p>
+
+                <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+
+                <h2 style={{ color: '#bd8b2c' }}>
+                  KSh {Number(vehicle.price).toLocaleString()}
+                  {vehicle.listing_type === 'rent' ? ' / day' : ''}
+                </h2>
+
+                <p>📍 {vehicle.location}</p>
+
+                {vehicle.mileage && (
+                  <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>
+                )}
+
+                <p>{vehicle.description}</p>
+
+                {vehicle.seller_phone ? (
+                  <a
+                    href={whatsappLink(vehicle.seller_phone, vehicle)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'block',
+                      textAlign: 'center',
+                      background: '#25D366',
+                      color: '#fff',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      textDecoration: 'none',
+                      fontWeight: 'bold',
+                      marginTop: '15px'
+                    }}
+                  >
+                    Contact Seller on WhatsApp
+                  </a>
+                ) : (
+                  <p>Seller contact unavailable</p>
+                )}
+              </article>
+            ))}
+          </div>
+
+          {filteredVehicles.length === 0 && (
+            <p>No vehicles match your search.</p>
           )}
         </section>
       </main>
 
       <footer>
         <p>© 2026 Felix Motor Hub. All rights reserved.</p>
+        <p>Buy • Sell • Rent Cars Across Kenya</p>
       </footer>
     </div>
   );
