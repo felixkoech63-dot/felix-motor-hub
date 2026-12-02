@@ -21,6 +21,11 @@ function App() {
   const [listingType, setListingType] = useState('sale');
   const [images, setImages] = useState<File[]>([]);
 
+  const [search, setSearch] = useState('');
+  const [filterLocation, setFilterLocation] = useState('');
+  const [filterType, setFilterType] = useState('all');
+  const [maxPrice, setMaxPrice] = useState('');
+
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -35,6 +40,26 @@ function App() {
 
     if (!error && data) setVehicles(data);
   }
+
+  const filteredVehicles = vehicles.filter(vehicle => {
+    const searchText = search.toLowerCase().trim();
+    const matchesSearch =
+      `${vehicle.make} ${vehicle.model} ${vehicle.year}`
+        .toLowerCase()
+        .includes(searchText);
+
+    const matchesLocation = vehicle.location
+      .toLowerCase()
+      .includes(filterLocation.toLowerCase().trim());
+
+    const matchesType =
+      filterType === 'all' || vehicle.listing_type === filterType;
+
+    const matchesPrice =
+      !maxPrice || Number(vehicle.price) <= Number(maxPrice);
+
+    return matchesSearch && matchesLocation && matchesType && matchesPrice;
+  });
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -246,11 +271,7 @@ function App() {
               </p>
 
               <button type="submit" disabled={loading}>
-                {loading
-                  ? 'Please wait...'
-                  : isRegistering
-                    ? 'Create Account'
-                    : 'Login'}
+                {loading ? 'Please wait...' : isRegistering ? 'Create Account' : 'Login'}
               </button>
 
               <p>
@@ -339,19 +360,65 @@ function App() {
         </section>
 
         <section id="buy" className="listings">
-          <h2>Available Vehicles</h2>
+          <h2>Find Your Vehicle</h2>
 
-          {vehicles.length === 0 ? (
-            <p>No vehicles listed yet.</p>
+          <div className="search-filters">
+            <input
+              type="text"
+              placeholder="Search make or model..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+
+            <input
+              type="text"
+              placeholder="Filter by location..."
+              value={filterLocation}
+              onChange={e => setFilterLocation(e.target.value)}
+            />
+
+            <select value={filterType} onChange={e => setFilterType(e.target.value)}>
+              <option value="all">All Vehicles</option>
+              <option value="sale">For Sale</option>
+              <option value="rent">For Rent</option>
+            </select>
+
+            <input
+              type="number"
+              placeholder="Maximum price (KSh)"
+              value={maxPrice}
+              onChange={e => setMaxPrice(e.target.value)}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setFilterLocation('');
+                setFilterType('all');
+                setMaxPrice('');
+              }}
+            >
+              Clear Filters
+            </button>
+          </div>
+
+          <h2>Available Vehicles ({filteredVehicles.length})</h2>
+
+          {filteredVehicles.length === 0 ? (
+            <p>No vehicles match your search.</p>
           ) : (
-            <div>
-              {vehicles.map(vehicle => (
+            <div className="vehicle-grid">
+              {filteredVehicles.map(vehicle => (
                 <article key={vehicle.id} className="empty-listing">
                   {vehicle.image_urls?.[0] && (
-                    <img src={vehicle.image_urls[0]}
+                    <img
+                      src={vehicle.image_urls[0]}
                       alt={`${vehicle.make} ${vehicle.model}`}
-                      style={{ width: '100%', maxWidth: '350px' }} />
+                      style={{ width: '100%', maxWidth: '350px' }}
+                    />
                   )}
+
                   <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
                   <p>KSh {Number(vehicle.price).toLocaleString()}</p>
                   <p>{vehicle.location}</p>
