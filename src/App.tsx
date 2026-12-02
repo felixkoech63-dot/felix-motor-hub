@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase';
 function App() {
   const [user, setUser] = useState<any>(null);
   const [vehicles, setVehicles] = useState<any[]>([]);
+  const [myVehicles, setMyVehicles] = useState<any[]>([]);
   const [isRegistering, setIsRegistering] = useState(false);
 
   const [name, setName] = useState('');
@@ -27,6 +28,8 @@ function App() {
   const [filterType, setFilterType] = useState('all');
   const [maxPrice, setMaxPrice] = useState('');
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<any>({});
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -40,6 +43,21 @@ function App() {
       .order('created_at', { ascending: false });
 
     if (!error && data) setVehicles(data);
+  }
+
+  async function loadMyVehicles() {
+    if (!user) {
+      setMyVehicles([]);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('vehicles')
+      .select('*')
+      .eq('seller_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (!error && data) setMyVehicles(data);
   }
 
   const filteredVehicles = vehicles.filter(vehicle => {
@@ -76,6 +94,10 @@ function App() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    loadMyVehicles();
+  }, [user]);
 
   async function handleAccount(e: FormEvent) {
     e.preventDefault();
@@ -190,6 +212,7 @@ function App() {
       setImages([]);
 
       await loadVehicles();
+      await loadMyVehicles();
     } catch (error: any) {
       setMessage(error.message);
     } finally {
@@ -209,6 +232,97 @@ function App() {
     );
 
     return `https://wa.me/${number}?text=${text}`;
+  }
+
+  function startEditing(vehicle: any) {
+    setEditingId(vehicle.id);
+    setEditForm({
+      make: vehicle.make,
+      model: vehicle.model,
+      year: vehicle.year,
+      price: vehicle.price,
+      mileage: vehicle.mileage || '',
+      location: vehicle.location,
+      seller_phone: vehicle.seller_phone || '',
+      description: vehicle.description || '',
+    });
+  }
+
+  async function saveEdit(e: FormEvent) {
+    e.preventDefault();
+
+    setLoading(true);
+    setMessage('');
+
+    const { error } = await supabase
+      .from('vehicles')
+      .update({
+        make: editForm.make,
+        model: editForm.model,
+        year: Number(editForm.year),
+        price: Number(editForm.price),
+        mileage: editForm.mileage ? Number(editForm.mileage) : null,
+        location: editForm.location,
+        seller_phone: editForm.seller_phone,
+        description: editForm.description,
+      })
+      .eq('id', editingId)
+      .eq('seller_id', user.id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Vehicle updated successfully!');
+      setEditingId(null);
+      await loadVehicles();
+      await loadMyVehicles();
+    }
+
+    setLoading(false);
+  }
+
+  async function changeStatus(id: string, status: string) {
+    setLoading(true);
+
+    const { error } = await supabase
+      .from('vehicles')
+      .update({ status })
+      .eq('id', id)
+      .eq('seller_id', user.id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Vehicle status updated.');
+      await loadVehicles();
+      await loadMyVehicles();
+    }
+
+    setLoading(false);
+  }
+
+  async function deleteVehicle(id: string) {
+    if (!window.confirm('Are you sure you want to delete this vehicle listing?')) {
+      return;
+    }
+
+    setLoading(true);
+
+    const { error } = await supabase
+      .from('vehicles')
+      .delete()
+      .eq('id', id)
+      .eq('seller_id', user.id);
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setMessage('Vehicle deleted successfully.');
+      await loadVehicles();
+      await loadMyVehicles();
+    }
+
+    setLoading(false);
   }
 
   return (
@@ -327,71 +441,170 @@ function App() {
           ) : accountRole !== 'seller' && accountRole !== 'dealer' ? (
             <p>Your account is registered as a buyer. A seller or dealer account is required to list vehicles.</p>
           ) : (
-            <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
-              <h3>Add a Vehicle</h3>
+            <>
+              <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
+                <h3>Add a Vehicle</h3>
 
-              <p>
-                <input placeholder="Car make (e.g. Toyota)" value={make}
-                  onChange={e => setMake(e.target.value)} required />
-              </p>
+                <p>
+                  <input placeholder="Car make (e.g. Toyota)" value={make}
+                    onChange={e => setMake(e.target.value)} required />
+                </p>
 
-              <p>
-                <input placeholder="Car model (e.g. Crown Athlete)" value={model}
-                  onChange={e => setModel(e.target.value)} required />
-              </p>
+                <p>
+                  <input placeholder="Car model (e.g. Crown Athlete)" value={model}
+                    onChange={e => setModel(e.target.value)} required />
+                </p>
 
-              <p>
-                <input type="number" placeholder="Year" value={year}
-                  onChange={e => setYear(e.target.value)} required />
-              </p>
+                <p>
+                  <input type="number" placeholder="Year" value={year}
+                    onChange={e => setYear(e.target.value)} required />
+                </p>
 
-              <p>
-                <input type="number" placeholder="Price in KSh" value={price}
-                  onChange={e => setPrice(e.target.value)} required />
-              </p>
+                <p>
+                  <input type="number" placeholder="Price in KSh" value={price}
+                    onChange={e => setPrice(e.target.value)} required />
+                </p>
 
-              <p>
-                <input type="number" placeholder="Mileage in kilometres" value={mileage}
-                  onChange={e => setMileage(e.target.value)} />
-              </p>
+                <p>
+                  <input type="number" placeholder="Mileage in kilometres" value={mileage}
+                    onChange={e => setMileage(e.target.value)} />
+                </p>
 
-              <p>
-                <input placeholder="Location (e.g. Nairobi)" value={location}
-                  onChange={e => setLocation(e.target.value)} required />
-              </p>
+                <p>
+                  <input placeholder="Location (e.g. Nairobi)" value={location}
+                    onChange={e => setLocation(e.target.value)} required />
+                </p>
 
-              <p>
-                <input
-                  type="tel"
-                  placeholder="WhatsApp number (e.g. 0712345678)"
-                  value={sellerPhone}
-                  onChange={e => setSellerPhone(e.target.value)}
-                  required
-                />
-              </p>
+                <p>
+                  <input
+                    type="tel"
+                    placeholder="WhatsApp number (e.g. 0712345678)"
+                    value={sellerPhone}
+                    onChange={e => setSellerPhone(e.target.value)}
+                    required
+                  />
+                </p>
 
-              <p>
-                <select value={listingType} onChange={e => setListingType(e.target.value)}>
-                  <option value="sale">For Sale</option>
-                  <option value="rent">For Rent</option>
-                </select>
-              </p>
+                <p>
+                  <select value={listingType} onChange={e => setListingType(e.target.value)}>
+                    <option value="sale">For Sale</option>
+                    <option value="rent">For Rent</option>
+                  </select>
+                </p>
 
-              <p>
-                <textarea placeholder="Describe the vehicle" value={description}
-                  onChange={e => setDescription(e.target.value)} rows={5} />
-              </p>
+                <p>
+                  <textarea placeholder="Describe the vehicle" value={description}
+                    onChange={e => setDescription(e.target.value)} rows={5} />
+                </p>
 
-              <p>
-                <label>Upload vehicle photos:</label>
-                <input type="file" accept="image/jpeg,image/png,image/webp"
-                  multiple onChange={e => setImages(Array.from(e.target.files || []))} />
-              </p>
+                <p>
+                  <label>Upload vehicle photos:</label>
+                  <input type="file" accept="image/jpeg,image/png,image/webp"
+                    multiple onChange={e => setImages(Array.from(e.target.files || []))} />
+                </p>
 
-              <button type="submit" disabled={loading}>
-                {loading ? 'Publishing...' : 'Publish Vehicle'}
-              </button>
-            </form>
+                <button type="submit" disabled={loading}>
+                  {loading ? 'Publishing...' : 'Publish Vehicle'}
+                </button>
+              </form>
+
+              <hr />
+
+              <h2>My Vehicle Listings ({myVehicles.length})</h2>
+
+              {myVehicles.length === 0 ? (
+                <p>You have not listed any vehicles yet.</p>
+              ) : (
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                  gap: '20px'
+                }}>
+                  {myVehicles.map(vehicle => (
+                    <article key={vehicle.id} className="empty-listing"
+                      style={{ border: '1px solid #ddd', padding: '16px', borderRadius: '12px' }}>
+
+                      {vehicle.image_urls?.[0] && (
+                        <img src={vehicle.image_urls[0]}
+                          alt={`${vehicle.make} ${vehicle.model}`}
+                          style={{ width: '100%', height: '180px', objectFit: 'cover' }} />
+                      )}
+
+                      <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
+                      <p>KSh {Number(vehicle.price).toLocaleString()}</p>
+                      <p>Location: {vehicle.location}</p>
+                      <p>Status: <strong>{vehicle.status}</strong></p>
+
+                      {editingId === vehicle.id ? (
+                        <form onSubmit={saveEdit}>
+                          <input placeholder="Make" value={editForm.make}
+                            onChange={e => setEditForm({ ...editForm, make: e.target.value })} required />
+
+                          <input placeholder="Model" value={editForm.model}
+                            onChange={e => setEditForm({ ...editForm, model: e.target.value })} required />
+
+                          <input type="number" placeholder="Year" value={editForm.year}
+                            onChange={e => setEditForm({ ...editForm, year: e.target.value })} required />
+
+                          <input type="number" placeholder="Price" value={editForm.price}
+                            onChange={e => setEditForm({ ...editForm, price: e.target.value })} required />
+
+                          <input type="number" placeholder="Mileage" value={editForm.mileage}
+                            onChange={e => setEditForm({ ...editForm, mileage: e.target.value })} />
+
+                          <input placeholder="Location" value={editForm.location}
+                            onChange={e => setEditForm({ ...editForm, location: e.target.value })} required />
+
+                          <input placeholder="WhatsApp number" value={editForm.seller_phone}
+                            onChange={e => setEditForm({ ...editForm, seller_phone: e.target.value })} />
+
+                          <textarea placeholder="Description" value={editForm.description}
+                            onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
+
+                          <button type="submit" disabled={loading}>Save Changes</button>
+                          <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
+                        </form>
+                      ) : (
+                        <>
+                          <button onClick={() => startEditing(vehicle)}>Edit Listing</button>
+
+                          {vehicle.status === 'active' && (
+                            <button onClick={() => changeStatus(vehicle.id, 'paused')}>
+                              Pause Listing
+                            </button>
+                          )}
+
+                          {vehicle.status === 'paused' && (
+                            <button onClick={() => changeStatus(vehicle.id, 'active')}>
+                              Reactivate Listing
+                            </button>
+                          )}
+
+                          {vehicle.status === 'active' && (
+                            <>
+                              <button onClick={() => changeStatus(vehicle.id, 'sold')}>
+                                Mark as Sold
+                              </button>
+
+                              <button onClick={() => changeStatus(vehicle.id, 'rented')}>
+                                Mark as Rented
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            onClick={() => deleteVehicle(vehicle.id)}
+                            style={{ background: '#b91c1c', color: '#fff' }}
+                          >
+                            Delete Listing
+                          </button>
+                        </>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </section>
 
@@ -399,19 +612,11 @@ function App() {
           <h2>Find Your Vehicle</h2>
 
           <div className="search-filters">
-            <input
-              type="text"
-              placeholder="Search make or model..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
+            <input type="text" placeholder="Search make or model..."
+              value={search} onChange={e => setSearch(e.target.value)} />
 
-            <input
-              type="text"
-              placeholder="Filter by location..."
-              value={filterLocation}
-              onChange={e => setFilterLocation(e.target.value)}
-            />
+            <input type="text" placeholder="Filter by location..."
+              value={filterLocation} onChange={e => setFilterLocation(e.target.value)} />
 
             <select value={filterType} onChange={e => setFilterType(e.target.value)}>
               <option value="all">All Vehicles</option>
@@ -419,80 +624,47 @@ function App() {
               <option value="rent">For Rent</option>
             </select>
 
-            <input
-              type="number"
-              placeholder="Maximum price (KSh)"
-              value={maxPrice}
-              onChange={e => setMaxPrice(e.target.value)}
-            />
+            <input type="number" placeholder="Maximum price (KSh)"
+              value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
 
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setFilterLocation('');
-                setFilterType('all');
-                setMaxPrice('');
-              }}
-            >
+            <button type="button" onClick={() => {
+              setSearch('');
+              setFilterLocation('');
+              setFilterType('all');
+              setMaxPrice('');
+            }}>
               Clear Filters
             </button>
           </div>
 
           <h2>Available Vehicles ({filteredVehicles.length})</h2>
 
-          <div className="vehicle-grid" style={{
+          <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
             gap: '24px'
           }}>
             {filteredVehicles.map(vehicle => (
-              <article
-                key={vehicle.id}
-                className="empty-listing"
-                style={{
-                  border: '1px solid #ddd',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  background: '#fff',
-                  overflow: 'hidden'
-                }}
-              >
-                {vehicle.image_urls?.length > 0 ? (
-                  <img
-                    src={vehicle.image_urls[0]}
+              <article key={vehicle.id} className="empty-listing"
+                style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '16px' }}>
+
+                {vehicle.image_urls?.[0] ? (
+                  <img src={vehicle.image_urls[0]}
                     alt={`${vehicle.make} ${vehicle.model}`}
-                    style={{
-                      width: '100%',
-                      height: '210px',
-                      objectFit: 'cover',
-                      borderRadius: '8px'
-                    }}
-                  />
+                    style={{ width: '100%', height: '210px', objectFit: 'cover', borderRadius: '8px' }} />
                 ) : (
                   <div style={{
                     height: '210px',
                     background: '#e9edf2',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '8px'
+                    justifyContent: 'center'
                   }}>
                     Vehicle Photo
                   </div>
                 )}
 
-                <p style={{
-                  display: 'inline-block',
-                  background: vehicle.listing_type === 'sale' ? '#17365d' : '#16834a',
-                  color: '#fff',
-                  padding: '6px 12px',
-                  borderRadius: '20px',
-                  fontSize: '12px'
-                }}>
-                  {vehicle.listing_type === 'sale' ? 'FOR SALE' : 'FOR RENT'}
-                </p>
-
+                <p>{vehicle.listing_type === 'sale' ? 'FOR SALE' : 'FOR RENT'}</p>
                 <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
 
                 <h2 style={{ color: '#bd8b2c' }}>
@@ -501,18 +673,12 @@ function App() {
                 </h2>
 
                 <p>📍 {vehicle.location}</p>
-
-                {vehicle.mileage && (
-                  <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>
-                )}
-
+                {vehicle.mileage && <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>}
                 <p>{vehicle.description}</p>
 
                 {vehicle.seller_phone ? (
-                  <a
-                    href={whatsappLink(vehicle.seller_phone, vehicle)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <a href={whatsappLink(vehicle.seller_phone, vehicle)}
+                    target="_blank" rel="noopener noreferrer"
                     style={{
                       display: 'block',
                       textAlign: 'center',
@@ -521,10 +687,8 @@ function App() {
                       padding: '12px',
                       borderRadius: '8px',
                       textDecoration: 'none',
-                      fontWeight: 'bold',
-                      marginTop: '15px'
-                    }}
-                  >
+                      fontWeight: 'bold'
+                    }}>
                     Contact Seller on WhatsApp
                   </a>
                 ) : (
@@ -534,9 +698,7 @@ function App() {
             ))}
           </div>
 
-          {filteredVehicles.length === 0 && (
-            <p>No vehicles match your search.</p>
-          )}
+          {filteredVehicles.length === 0 && <p>No vehicles match your search.</p>}
         </section>
       </main>
 
