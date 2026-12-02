@@ -1,4 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type CSSProperties,
+} from 'react';
 import { supabase } from './lib/supabase';
 
 function App() {
@@ -9,6 +14,9 @@ function App() {
   const [myVehicles, setMyVehicles] = useState<any[]>([]);
   const [adminVehicles, setAdminVehicles] = useState<any[]>([]);
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
+
+  const [subscription, setSubscription] = useState<any>(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
 
   const [isRegistering, setIsRegistering] = useState(false);
 
@@ -51,6 +59,7 @@ function App() {
 
   const accountRole = user?.user_metadata?.role;
   const isAdmin = databaseRole === 'admin';
+  const isSeller = accountRole === 'seller' || accountRole === 'dealer';
 
   async function loadVehicles() {
     const { data, error } = await supabase
@@ -76,6 +85,30 @@ function App() {
       .order('created_at', { ascending: false });
 
     if (!error && data) setMyVehicles(data);
+  }
+
+  async function loadSubscription() {
+    if (!user || !isSeller) {
+      setSubscription(null);
+      return;
+    }
+
+    setSubscriptionLoading(true);
+
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (error) {
+      setMessage('Subscription: ' + error.message);
+      setSubscription(null);
+    } else {
+      setSubscription(data);
+    }
+
+    setSubscriptionLoading(false);
   }
 
   async function loadAdminData() {
@@ -108,7 +141,6 @@ function App() {
 
   const filteredVehicles = vehicles.filter(vehicle => {
     const searchText = search.toLowerCase().trim();
-
     const vehicleText =
       `${vehicle.make} ${vehicle.model} ${vehicle.year}`.toLowerCase();
 
@@ -143,7 +175,6 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Retrieve the user's role securely from Supabase.
   useEffect(() => {
     let cancelled = false;
 
@@ -162,11 +193,7 @@ function App() {
         .maybeSingle();
 
       if (!cancelled) {
-        if (error) {
-          setDatabaseRole(null);
-        } else {
-          setDatabaseRole(data?.role ?? null);
-        }
+        setDatabaseRole(error ? null : data?.role ?? null);
       }
     }
 
@@ -179,7 +206,8 @@ function App() {
 
   useEffect(() => {
     loadMyVehicles();
-  }, [user]);
+    loadSubscription();
+  }, [user, databaseRole]);
 
   useEffect(() => {
     if (isAdmin) {
@@ -237,6 +265,7 @@ function App() {
     await supabase.auth.signOut();
     setUser(null);
     setDatabaseRole(null);
+    setSubscription(null);
     setMessage('You have logged out.');
   }
 
@@ -248,7 +277,7 @@ function App() {
       return;
     }
 
-    if (accountRole !== 'seller' && accountRole !== 'dealer') {
+    if (!isSeller) {
       setMessage('Only seller and dealer accounts can list vehicles.');
       return;
     }
@@ -435,7 +464,6 @@ function App() {
     setLoading(false);
   }
 
-  // ADMIN: Update any vehicle listing.
   async function adminChangeStatus(id: string, status: string) {
     if (!isAdmin) return;
 
@@ -457,7 +485,6 @@ function App() {
     setLoading(false);
   }
 
-  // ADMIN: Delete any vehicle listing.
   async function adminDeleteVehicle(id: string) {
     if (!isAdmin) return;
 
@@ -502,7 +529,7 @@ function App() {
   const adminSold = adminVehicles.filter(v => v.status === 'sold').length;
   const adminRented = adminVehicles.filter(v => v.status === 'rented').length;
 
-  const cardStyle: React.CSSProperties = {
+  const cardStyle: CSSProperties = {
     background: '#ffffff',
     color: '#071629',
     padding: '22px',
@@ -511,7 +538,7 @@ function App() {
     boxShadow: '0 3px 12px rgba(0,0,0,0.05)',
   };
 
-  const goldButton: React.CSSProperties = {
+  const goldButton: CSSProperties = {
     background: '#d5ad55',
     color: '#071629',
     padding: '10px 15px',
@@ -521,6 +548,21 @@ function App() {
     fontWeight: 'bold',
     margin: '4px',
   };
+
+  const subscriptionExpired =
+    subscription &&
+    subscription.status !== 'trialing' &&
+    subscription.status !== 'active';
+
+  const trialDaysRemaining = subscription?.trial_ends_at
+    ? Math.max(
+        0,
+        Math.ceil(
+          (new Date(subscription.trial_ends_at).getTime() - Date.now()) /
+            86400000
+        )
+      )
+    : 0;
 
   return (
     <div>
@@ -880,9 +922,7 @@ function App() {
                   <p>Location: {vehicle.location}</p>
                   <p>Listing: {vehicle.listing_type}</p>
                   <p>Seller ID: {vehicle.seller_id}</p>
-                  <p>
-                    Status: <strong>{vehicle.status}</strong>
-                  </p>
+                  <p>Status: <strong>{vehicle.status}</strong></p>
 
                   <div style={{ marginTop: '12px' }}>
                     {vehicle.status !== 'active' && (
@@ -917,9 +957,7 @@ function App() {
               ))}
             </div>
 
-            {adminVehicles.length === 0 && (
-              <p>No vehicle listings found.</p>
-            )}
+            {adminVehicles.length === 0 && <p>No vehicle listings found.</p>}
 
             <div style={{
               ...cardStyle,
@@ -927,13 +965,10 @@ function App() {
               borderLeft: '5px solid #d5ad55',
             }}>
               <h2>Payments & Subscriptions</h2>
-              <p>
-                Payment monitoring will appear here once the payment system
-                is integrated.
-              </p>
-              <p>
-                M-Pesa and Visa/Mastercard integration is not yet active.
-              </p>
+              <p>Subscription price: KSh 2,500 every 7 days.</p>
+              <p>Free trial: 7 days.</p>
+              <p>Paid sellers: unlimited vehicle listings.</p>
+              <p>M-Pesa and Visa/Mastercard payments are not yet active.</p>
             </div>
 
             <div style={{
@@ -957,10 +992,100 @@ function App() {
 
           {!user ? (
             <p>Please log in to access your seller dashboard.</p>
-          ) : accountRole !== 'seller' && accountRole !== 'dealer' ? (
+          ) : !isSeller ? (
             <p>Your account is registered as a buyer. A seller or dealer account is required to list vehicles.</p>
           ) : (
             <>
+              {/* SUBSCRIPTION PANEL */}
+              <div style={{
+                background: '#071629',
+                color: '#ffffff',
+                padding: '25px',
+                borderRadius: '12px',
+                margin: '25px auto',
+                maxWidth: '650px',
+              }}>
+                <h2 style={{ color: '#d5ad55' }}>Seller Subscription</h2>
+
+                {subscriptionLoading ? (
+                  <p>Loading subscription...</p>
+                ) : subscription ? (
+                  <>
+                    <p>
+                      Status: <strong>{subscription.status}</strong>
+                    </p>
+
+                    <p>Subscription price: KSh 2,500</p>
+                    <p>Billing period: Every 7 days</p>
+                    <p>Free trial: 7 days</p>
+
+                    {subscription.status === 'trialing' && (
+                      <>
+                        <p>
+                          Trial ends: {
+                            subscription.trial_ends_at
+                              ? new Date(subscription.trial_ends_at).toLocaleString()
+                              : 'Not available'
+                          }
+                        </p>
+
+                        <p>
+                          Trial days remaining: {trialDaysRemaining}
+                        </p>
+
+                        <p>Trial listing limit: 10 active vehicles.</p>
+                      </>
+                    )}
+
+                    {subscription.status === 'active' && (
+                      <>
+                        <p>Listing allowance: Unlimited</p>
+                        <p>
+                          Paid subscription expires: {
+                            subscription.current_period_end
+                              ? new Date(subscription.current_period_end).toLocaleString()
+                              : 'Not yet set'
+                          }
+                        </p>
+                      </>
+                    )}
+
+                    {subscriptionExpired && (
+                      <p style={{ color: '#ffaaaa' }}>
+                        Your subscription has expired. Renew to publish active listings.
+                      </p>
+                    )}
+
+                    <button
+                      style={{
+                        ...goldButton,
+                        padding: '13px 22px',
+                        marginTop: '12px',
+                      }}
+                      onClick={() => setMessage(
+                        'Payment integration is not active yet. M-Pesa and card payments will be connected after payment provider setup.'
+                      )}
+                    >
+                      Renew Subscription — KSh 2,500
+                    </button>
+
+                    <p style={{ fontSize: '12px', color: '#d5dce5' }}>
+                      Payments are not yet connected. This button does not charge you.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>No subscription record was found for this account.</p>
+                    <button
+                      style={goldButton}
+                      onClick={loadSubscription}
+                    >
+                      Retry Subscription
+                    </button>
+                  </>
+                )}
+              </div>
+
               <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
                 <h3>Add a Vehicle</h3>
 
