@@ -1,0 +1,146 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f6f8;
+  color: #172033;
+}
+
+.navbar {
+  background: #101827;
+  color: white;
+  padding: 22px 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.navbar h2 {
+  color: #e9b949;
+  letter-spacing: 1px;
+}
+
+.navbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 25px;
+}
+
+.navbar a {
+  color: white;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.navbar a:hover {
+  color: #e9b949;
+}
+
+.hero {
+  background: linear-gradient(120deg, #101827, #263b59);
+  color: white;
+  padding: 110px 8%;
+  min-height: 470px;
+}
+
+.tagline {
+  color: #e9b949;
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+}
+
+.hero h1 {
+  font-size: clamp(36px, 5vw, 58px);
+  line-height: 1.15;
+  margin-bottom: 20px;
+}
+
+.hero p {
+  line-height: 1.7;
+  max-width: 550px;
+}
+
+.hero-buttons {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-top: 30px;
+}
+
+.primary-btn,
+.secondary-btn {
+  display: inline-block;
+  padding: 14px 25px;
+  border-radius: 5px;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.primary-btn {
+  background: #e9b949;
+  color: #101827;
+}
+
+.secondary-btn {
+  border: 1px solid white;
+  color: white;
+}
+
+.listings,
+.seller {
+  padding: 75px 8%;
+  text-align: center;
+}
+
+.listings h2,
+.seller h2 {
+  font-size: 30px;
+  margin-bottom: 15px;
+}
+
+.empty-listing {
+  margin-top: 30px;
+  padding: 55px 20px;
+  background: white;
+  border-radius: 10px;
+  color: #697386;
+}
+
+.seller {
+  background: white;
+}
+
+.seller .primary-btn {
+  margin-top: 25px;
+}
+
+footer {
+  background: #101827;
+  color: white;
+  text-align: center;
+  padding: 25px;
+}
+
+@media (max-width: 650px) {
+  .navbar {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .navbar nav {
+    justify-content: center;
+    gap: 15px;
+  }
+
+  .hero {
+    padding: 75px 7%;
+  }
+}
