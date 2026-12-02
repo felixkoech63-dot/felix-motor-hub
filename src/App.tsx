@@ -27,10 +27,18 @@ function App() {
   const [drivetrain, setDrivetrain] = useState('FWD');
   const [images, setImages] = useState<File[]>([]);
 
+  // Search filters
   const [search, setSearch] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
   const [filterType, setFilterType] = useState('all');
+  const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [minYear, setMinYear] = useState('');
+  const [maxYear, setMaxYear] = useState('');
+  const [filterFuel, setFilterFuel] = useState('all');
+  const [filterTransmission, setFilterTransmission] = useState('all');
+  const [filterDrivetrain, setFilterDrivetrain] = useState('all');
+  const [filterCondition, setFilterCondition] = useState('all');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
@@ -47,6 +55,7 @@ function App() {
       .order('created_at', { ascending: false });
 
     if (!error && data) setVehicles(data);
+    if (error) setMessage(error.message);
   }
 
   async function loadMyVehicles() {
@@ -67,10 +76,10 @@ function App() {
   const filteredVehicles = vehicles.filter(vehicle => {
     const searchText = search.toLowerCase().trim();
 
-    const matchesSearch =
-      `${vehicle.make} ${vehicle.model} ${vehicle.year}`
-        .toLowerCase()
-        .includes(searchText);
+    const vehicleText =
+      `${vehicle.make} ${vehicle.model} ${vehicle.year}`.toLowerCase();
+
+    const matchesSearch = vehicleText.includes(searchText);
 
     const matchesLocation = (vehicle.location || '')
       .toLowerCase()
@@ -79,10 +88,46 @@ function App() {
     const matchesType =
       filterType === 'all' || vehicle.listing_type === filterType;
 
-    const matchesPrice =
+    const matchesMinPrice =
+      !minPrice || Number(vehicle.price) >= Number(minPrice);
+
+    const matchesMaxPrice =
       !maxPrice || Number(vehicle.price) <= Number(maxPrice);
 
-    return matchesSearch && matchesLocation && matchesType && matchesPrice;
+    const matchesMinYear =
+      !minYear || Number(vehicle.year) >= Number(minYear);
+
+    const matchesMaxYear =
+      !maxYear || Number(vehicle.year) <= Number(maxYear);
+
+    const matchesFuel =
+      filterFuel === 'all' || vehicle.fuel_type === filterFuel;
+
+    const matchesTransmission =
+      filterTransmission === 'all' ||
+      vehicle.transmission === filterTransmission;
+
+    const matchesDrivetrain =
+      filterDrivetrain === 'all' ||
+      vehicle.drivetrain === filterDrivetrain;
+
+    const matchesCondition =
+      filterCondition === 'all' ||
+      vehicle.condition === filterCondition;
+
+    return (
+      matchesSearch &&
+      matchesLocation &&
+      matchesType &&
+      matchesMinPrice &&
+      matchesMaxPrice &&
+      matchesMinYear &&
+      matchesMaxYear &&
+      matchesFuel &&
+      matchesTransmission &&
+      matchesDrivetrain &&
+      matchesCondition
+    );
   });
 
   useEffect(() => {
@@ -124,697 +169,6 @@ function App() {
 
         if (error) throw error;
 
-        if (data.session) {
-          setMessage('Registration successful! You are now logged in.');
-        } else {
-          setMessage('Registration successful! Please check your email and confirm your account.');
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (error) throw error;
-
-        setMessage('Login successful!');
-      }
-    } catch (error: any) {
-      setMessage(error.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function logout() {
-    await supabase.auth.signOut();
-    setUser(null);
-    setMessage('You have logged out.');
-  }
-
-  async function addVehicle(e: FormEvent) {
-    e.preventDefault();
-
-    if (!user) {
-      setMessage('Please log in first.');
-      return;
-    }
-
-    if (accountRole !== 'seller' && accountRole !== 'dealer') {
-      setMessage('Only seller and dealer accounts can list vehicles.');
-      return;
-    }
-
-    setLoading(true);
-    setMessage('');
-
-    try {
-      const imageUrls: string[] = [];
-
-      for (const file of images) {
-        const filePath =
-          `${user.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '-')}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('vehicle-images')
-          .upload(filePath, file);
-
-        if (uploadError) throw uploadError;
-
-        const { data } = supabase.storage
-          .from('vehicle-images')
-          .getPublicUrl(filePath);
-
-        imageUrls.push(data.publicUrl);
-      }
-
-      const { error } = await supabase.from('vehicles').insert({
-        seller_id: user.id,
-        make,
-        model,
-        year: Number(year),
-        price: Number(price),
-        mileage: mileage ? Number(mileage) : null,
-        location,
-        seller_phone: sellerPhone,
-        description,
-        listing_type: listingType,
-        condition,
-        fuel_type: fuelType,
-        transmission,
-        drivetrain,
-        image_urls: imageUrls,
-        status: 'active',
-      });
-
-      if (error) throw error;
-
-      setMessage('Vehicle listed successfully!');
-      setMake('');
-      setModel('');
-      setPrice('');
-      setMileage('');
-      setLocation('');
-      setSellerPhone('');
-      setDescription('');
-      setImages([]);
-      setCondition('Foreign Used');
-      setFuelType('Petrol');
-      setTransmission('Automatic');
-      setDrivetrain('FWD');
-
-      await loadVehicles();
-      await loadMyVehicles();
-    } catch (error: any) {
-      setMessage(error.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function whatsappLink(phone: string, vehicle: any) {
-    let number = (phone || '').replace(/\D/g, '');
-
-    if (number.startsWith('0')) {
-      number = '254' + number.substring(1);
-    }
-
-    const text = encodeURIComponent(
-      `Hello, I'm interested in your ${vehicle.year} ${vehicle.make} ${vehicle.model} listed on Felix Motor Hub. Is it still available?`
-    );
-
-    return `https://wa.me/${number}?text=${text}`;
-  }
-
-  function startEditing(vehicle: any) {
-    setEditingId(vehicle.id);
-    setEditForm({
-      make: vehicle.make,
-      model: vehicle.model,
-      year: vehicle.year,
-      price: vehicle.price,
-      mileage: vehicle.mileage || '',
-      location: vehicle.location,
-      seller_phone: vehicle.seller_phone || '',
-      description: vehicle.description || '',
-      condition: vehicle.condition || 'Foreign Used',
-      fuel_type: vehicle.fuel_type || 'Petrol',
-      transmission: vehicle.transmission || 'Automatic',
-      drivetrain: vehicle.drivetrain || 'FWD',
-    });
-  }
-
-  async function saveEdit(e: FormEvent) {
-    e.preventDefault();
-
-    setLoading(true);
-    setMessage('');
-
-    const { error } = await supabase
-      .from('vehicles')
-      .update({
-        make: editForm.make,
-        model: editForm.model,
-        year: Number(editForm.year),
-        price: Number(editForm.price),
-        mileage: editForm.mileage ? Number(editForm.mileage) : null,
-        location: editForm.location,
-        seller_phone: editForm.seller_phone,
-        description: editForm.description,
-        condition: editForm.condition,
-        fuel_type: editForm.fuel_type,
-        transmission: editForm.transmission,
-        drivetrain: editForm.drivetrain,
-      })
-      .eq('id', editingId)
-      .eq('seller_id', user.id);
-
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setMessage('Vehicle updated successfully!');
-      setEditingId(null);
-      await loadVehicles();
-      await loadMyVehicles();
-    }
-
-    setLoading(false);
-  }
-
-  async function changeStatus(id: string, status: string) {
-    setLoading(true);
-
-    const { error } = await supabase
-      .from('vehicles')
-      .update({ status })
-      .eq('id', id)
-      .eq('seller_id', user.id);
-
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setMessage('Vehicle status updated.');
-      await loadVehicles();
-      await loadMyVehicles();
-    }
-
-    setLoading(false);
-  }
-
-  async function deleteVehicle(id: string) {
-    if (!window.confirm('Are you sure you want to delete this vehicle listing?')) {
-      return;
-    }
-
-    setLoading(true);
-
-    const { error } = await supabase
-      .from('vehicles')
-      .delete()
-      .eq('id', id)
-      .eq('seller_id', user.id);
-
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setMessage('Vehicle deleted successfully.');
-      await loadVehicles();
-      await loadMyVehicles();
-    }
-
-    setLoading(false);
-  }
-
-  return (
-    <div>
-      <header className="navbar">
-        <h2>FELIX MOTOR HUB</h2>
-
-        <nav>
-          <a href="#buy">Buy Cars</a>
-          <a href="#rent">Rent Cars</a>
-          <a href="#sell">Sell Your Car</a>
-          <a href="#account">{user ? 'My Account' : 'Login'}</a>
-          {user && <button onClick={logout}>Logout</button>}
-        </nav>
-      </header>
-
-      <main>
-        <section className="hero">
-          <p className="tagline">KENYA'S CAR MARKETPLACE</p>
-          <h1>Find Your Next Car.<br />Sell or Rent With Ease.</h1>
-          <p>Discover vehicles from sellers and dealers across Kenya.</p>
-
-          <div className="hero-buttons">
-            <a href="#buy" className="primary-btn">Explore Cars</a>
-            <a href="#sell" className="secondary-btn">List Your Car</a>
-          </div>
-        </section>
-
-        <section id="account" className="seller">
-          <h2>
-            {user
-              ? 'My Account'
-              : isRegistering
-                ? 'Create Your Account'
-                : 'Welcome Back'}
-          </h2>
-
-          {user ? (
-            <div>
-              <p>Logged in as: {user.email}</p>
-              <p>Account type: {accountRole || 'Buyer'}</p>
-              <button onClick={logout}>Logout</button>
-            </div>
-          ) : (
-            <form onSubmit={handleAccount} style={{ maxWidth: '450px', margin: '20px auto' }}>
-              {isRegistering && (
-                <>
-                  <p>
-                    <input
-                      placeholder="Full name"
-                      value={name}
-                      onChange={e => setName(e.target.value)}
-                      required
-                    />
-                  </p>
-
-                  <p>
-                    <select value={role} onChange={e => setRole(e.target.value)}>
-                      <option value="buyer">Buyer</option>
-                      <option value="seller">Seller</option>
-                      <option value="dealer">Dealer</option>
-                    </select>
-                  </p>
-                </>
-              )}
-
-              <p>
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  required
-                />
-              </p>
-
-              <p>
-                <input
-                  type="password"
-                  placeholder="Password (at least 6 characters)"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  minLength={6}
-                  required
-                />
-              </p>
-
-              <button type="submit" disabled={loading}>
-                {loading ? 'Please wait...' : isRegistering ? 'Create Account' : 'Login'}
-              </button>
-
-              <p>
-                {isRegistering ? 'Already have an account?' : "Don't have an account?"}
-                {' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsRegistering(!isRegistering);
-                    setMessage('');
-                  }}
-                >
-                  {isRegistering ? 'Login' : 'Register'}
-                </button>
-              </p>
-            </form>
-          )}
-
-          {message && <p>{message}</p>}
-        </section>
-
-        <section id="sell" className="seller">
-          <h2>Seller Dashboard</h2>
-
-          {!user ? (
-            <p>Please log in to access your seller dashboard.</p>
-          ) : accountRole !== 'seller' && accountRole !== 'dealer' ? (
-            <p>Your account is registered as a buyer. A seller or dealer account is required to list vehicles.</p>
-          ) : (
-            <>
-              <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
-                <h3>Add a Vehicle</h3>
-
-                <p>
-                  <input placeholder="Car make (e.g. Toyota)" value={make}
-                    onChange={e => setMake(e.target.value)} required />
-                </p>
-
-                <p>
-                  <input placeholder="Car model (e.g. Crown Athlete)" value={model}
-                    onChange={e => setModel(e.target.value)} required />
-                </p>
-
-                <p>
-                  <input type="number" placeholder="Year" value={year}
-                    onChange={e => setYear(e.target.value)} required />
-                </p>
-
-                <p>
-                  <input type="number" placeholder="Price in KSh" value={price}
-                    onChange={e => setPrice(e.target.value)} required />
-                </p>
-
-                <p>
-                  <input type="number" placeholder="Mileage in kilometres" value={mileage}
-                    onChange={e => setMileage(e.target.value)} />
-                </p>
-
-                <p>
-                  <input placeholder="Location (e.g. Nairobi)" value={location}
-                    onChange={e => setLocation(e.target.value)} required />
-                </p>
-
-                <p>
-                  <input
-                    type="tel"
-                    placeholder="WhatsApp number (e.g. 0712345678)"
-                    value={sellerPhone}
-                    onChange={e => setSellerPhone(e.target.value)}
-                    required
-                  />
-                </p>
-
-                <p>
-                  <label>Vehicle Condition</label>
-                  <select value={condition} onChange={e => setCondition(e.target.value)}>
-                    <option value="Brand New">Brand New</option>
-                    <option value="Foreign Used">Foreign Used</option>
-                    <option value="Local Used">Local Used</option>
-                  </select>
-                </p>
-
-                <p>
-                  <label>Fuel Type</label>
-                  <select value={fuelType} onChange={e => setFuelType(e.target.value)}>
-                    <option value="Petrol">Petrol</option>
-                    <option value="Diesel">Diesel</option>
-                    <option value="Hybrid">Hybrid</option>
-                    <option value="Plug-in Hybrid">Plug-in Hybrid</option>
-                    <option value="Electric">Electric</option>
-                  </select>
-                </p>
-
-                <p>
-                  <label>Transmission</label>
-                  <select value={transmission} onChange={e => setTransmission(e.target.value)}>
-                    <option value="Automatic">Automatic</option>
-                    <option value="Manual">Manual</option>
-                    <option value="CVT">CVT</option>
-                    <option value="DCT">DCT</option>
-                  </select>
-                </p>
-
-                <p>
-                  <label>Drivetrain</label>
-                  <select value={drivetrain} onChange={e => setDrivetrain(e.target.value)}>
-                    <option value="FWD">FWD</option>
-                    <option value="2WD">2WD</option>
-                    <option value="RWD">RWD</option>
-                    <option value="AWD">AWD</option>
-                    <option value="4WD">4WD</option>
-                  </select>
-                </p>
-
-                <p>
-                  <label>Listing Type</label>
-                  <select value={listingType} onChange={e => setListingType(e.target.value)}>
-                    <option value="sale">For Sale</option>
-                    <option value="rent">For Rent</option>
-                  </select>
-                </p>
-
-                <p>
-                  <textarea placeholder="Describe the vehicle" value={description}
-                    onChange={e => setDescription(e.target.value)} rows={5} />
-                </p>
-
-                <p>
-                  <label>Upload vehicle photos:</label>
-                  <input type="file" accept="image/jpeg,image/png,image/webp"
-                    multiple onChange={e => setImages(Array.from(e.target.files || []))} />
-                </p>
-
-                <button type="submit" disabled={loading}>
-                  {loading ? 'Publishing...' : 'Publish Vehicle'}
-                </button>
-              </form>
-
-              <hr />
-
-              <h2>My Vehicle Listings ({myVehicles.length})</h2>
-
-              {myVehicles.length === 0 ? (
-                <p>You have not listed any vehicles yet.</p>
-              ) : (
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                  gap: '20px'
-                }}>
-                  {myVehicles.map(vehicle => (
-                    <article key={vehicle.id} className="empty-listing"
-                      style={{ border: '1px solid #ddd', padding: '16px', borderRadius: '12px' }}>
-
-                      {vehicle.image_urls?.[0] && (
-                        <img src={vehicle.image_urls[0]}
-                          alt={`${vehicle.make} ${vehicle.model}`}
-                          style={{ width: '100%', height: '180px', objectFit: 'cover' }} />
-                      )}
-
-                      <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
-                      <p>KSh {Number(vehicle.price).toLocaleString()}</p>
-                      <p>Location: {vehicle.location}</p>
-                      <p>Condition: {vehicle.condition || 'Not specified'}</p>
-                      <p>Fuel: {vehicle.fuel_type || 'Not specified'}</p>
-                      <p>Transmission: {vehicle.transmission || 'Not specified'}</p>
-                      <p>Drivetrain: {vehicle.drivetrain || 'Not specified'}</p>
-                      <p>Status: <strong>{vehicle.status}</strong></p>
-
-                      {editingId === vehicle.id ? (
-                        <form onSubmit={saveEdit}>
-                          <input placeholder="Make" value={editForm.make}
-                            onChange={e => setEditForm({ ...editForm, make: e.target.value })} required />
-
-                          <input placeholder="Model" value={editForm.model}
-                            onChange={e => setEditForm({ ...editForm, model: e.target.value })} required />
-
-                          <input type="number" placeholder="Year" value={editForm.year}
-                            onChange={e => setEditForm({ ...editForm, year: e.target.value })} required />
-
-                          <input type="number" placeholder="Price" value={editForm.price}
-                            onChange={e => setEditForm({ ...editForm, price: e.target.value })} required />
-
-                          <input type="number" placeholder="Mileage" value={editForm.mileage}
-                            onChange={e => setEditForm({ ...editForm, mileage: e.target.value })} />
-
-                          <input placeholder="Location" value={editForm.location}
-                            onChange={e => setEditForm({ ...editForm, location: e.target.value })} required />
-
-                          <input placeholder="WhatsApp number" value={editForm.seller_phone}
-                            onChange={e => setEditForm({ ...editForm, seller_phone: e.target.value })} />
-
-                          <label>Condition</label>
-                          <select value={editForm.condition}
-                            onChange={e => setEditForm({ ...editForm, condition: e.target.value })}>
-                            <option value="Brand New">Brand New</option>
-                            <option value="Foreign Used">Foreign Used</option>
-                            <option value="Local Used">Local Used</option>
-                          </select>
-
-                          <label>Fuel Type</label>
-                          <select value={editForm.fuel_type}
-                            onChange={e => setEditForm({ ...editForm, fuel_type: e.target.value })}>
-                            <option value="Petrol">Petrol</option>
-                            <option value="Diesel">Diesel</option>
-                            <option value="Hybrid">Hybrid</option>
-                            <option value="Plug-in Hybrid">Plug-in Hybrid</option>
-                            <option value="Electric">Electric</option>
-                          </select>
-
-                          <label>Transmission</label>
-                          <select value={editForm.transmission}
-                            onChange={e => setEditForm({ ...editForm, transmission: e.target.value })}>
-                            <option value="Automatic">Automatic</option>
-                            <option value="Manual">Manual</option>
-                            <option value="CVT">CVT</option>
-                            <option value="DCT">DCT</option>
-                          </select>
-
-                          <label>Drivetrain</label>
-                          <select value={editForm.drivetrain}
-                            onChange={e => setEditForm({ ...editForm, drivetrain: e.target.value })}>
-                            <option value="FWD">FWD</option>
-                            <option value="2WD">2WD</option>
-                            <option value="RWD">RWD</option>
-                            <option value="AWD">AWD</option>
-                            <option value="4WD">4WD</option>
-                          </select>
-
-                          <textarea placeholder="Description" value={editForm.description}
-                            onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
-
-                          <button type="submit" disabled={loading}>Save Changes</button>
-                          <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
-                        </form>
-                      ) : (
-                        <>
-                          <button onClick={() => startEditing(vehicle)}>Edit Listing</button>
-
-                          {vehicle.status === 'active' && (
-                            <button onClick={() => changeStatus(vehicle.id, 'paused')}>
-                              Pause Listing
-                            </button>
-                          )}
-
-                          {vehicle.status === 'paused' && (
-                            <button onClick={() => changeStatus(vehicle.id, 'active')}>
-                              Reactivate Listing
-                            </button>
-                          )}
-
-                          {vehicle.status === 'active' && (
-                            <>
-                              <button onClick={() => changeStatus(vehicle.id, 'sold')}>
-                                Mark as Sold
-                              </button>
-
-                              <button onClick={() => changeStatus(vehicle.id, 'rented')}>
-                                Mark as Rented
-                              </button>
-                            </>
-                          )}
-
-                          <button
-                            onClick={() => deleteVehicle(vehicle.id)}
-                            style={{ background: '#b91c1c', color: '#fff' }}
-                          >
-                            Delete Listing
-                          </button>
-                        </>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </section>
-
-        <section id="buy" className="listings">
-          <h2>Find Your Vehicle</h2>
-
-          <div className="search-filters">
-            <input type="text" placeholder="Search make or model..."
-              value={search} onChange={e => setSearch(e.target.value)} />
-
-            <input type="text" placeholder="Filter by location..."
-              value={filterLocation} onChange={e => setFilterLocation(e.target.value)} />
-
-            <select value={filterType} onChange={e => setFilterType(e.target.value)}>
-              <option value="all">All Vehicles</option>
-              <option value="sale">For Sale</option>
-              <option value="rent">For Rent</option>
-            </select>
-
-            <input type="number" placeholder="Maximum price (KSh)"
-              value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
-
-            <button type="button" onClick={() => {
-              setSearch('');
-              setFilterLocation('');
-              setFilterType('all');
-              setMaxPrice('');
-            }}>
-              Clear Filters
-            </button>
-          </div>
-
-          <h2>Available Vehicles ({filteredVehicles.length})</h2>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '24px'
-          }}>
-            {filteredVehicles.map(vehicle => (
-              <article key={vehicle.id} className="empty-listing"
-                style={{ border: '1px solid #ddd', borderRadius: '12px', padding: '16px' }}>
-
-                {vehicle.image_urls?.[0] ? (
-                  <img src={vehicle.image_urls[0]}
-                    alt={`${vehicle.make} ${vehicle.model}`}
-                    style={{ width: '100%', height: '210px', objectFit: 'cover', borderRadius: '8px' }} />
-                ) : (
-                  <div style={{
-                    height: '210px',
-                    background: '#e9edf2',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}>
-                    Vehicle Photo
-                  </div>
-                )}
-
-                <p>{vehicle.listing_type === 'sale' ? 'FOR SALE' : 'FOR RENT'}</p>
-                <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
-
-                <h2 style={{ color: '#bd8b2c' }}>
-                  KSh {Number(vehicle.price).toLocaleString()}
-                  {vehicle.listing_type === 'rent' ? ' / day' : ''}
-                </h2>
-
-                <p>📍 {vehicle.location}</p>
-                {vehicle.mileage && <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>}
-                <p>Condition: {vehicle.condition || 'Not specified'}</p>
-                <p>Fuel: {vehicle.fuel_type || 'Not specified'}</p>
-                <p>Transmission: {vehicle.transmission || 'Not specified'}</p>
-                <p>Drivetrain: {vehicle.drivetrain || 'Not specified'}</p>
-                <p>{vehicle.description}</p>
-
-                {vehicle.seller_phone ? (
-                  <a href={whatsappLink(vehicle.seller_phone, vehicle)}
-                    target="_blank" rel="noopener noreferrer"
-                    style={{
-                      display: 'block',
-                      textAlign: 'center',
-                      background: '#25D366',
-                      color: '#fff',
-                      padding: '12px',
-                      borderRadius: '8px',
-                      textDecoration: 'none',
-                      fontWeight: 'bold'
-                    }}>
-                    Contact Seller on WhatsApp
-                  </a>
-                ) : (
-                  <p>Seller contact unavailable</p>
-                )}
-              </article>
-            ))}
-          </div>
-
-          {filteredVehicles.length === 0 && <p>No vehicles match your search.</p>}
-        </section>
-      </main>
-
-      <footer>
-        <p>© 2026 Felix Motor Hub. All rights reserved.</p>
-        <p>Buy • Sell • Rent Cars Across Kenya</p>
-      </footer>
-    </div>
-  );
-}
-
-export default App;
+        setMessage(
+          data.session
+            ?
