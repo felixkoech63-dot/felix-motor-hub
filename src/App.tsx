@@ -21,6 +21,10 @@ function App() {
   const [sellerPhone, setSellerPhone] = useState('');
   const [description, setDescription] = useState('');
   const [listingType, setListingType] = useState('sale');
+  const [condition, setCondition] = useState('Foreign Used');
+  const [fuelType, setFuelType] = useState('Petrol');
+  const [transmission, setTransmission] = useState('Automatic');
+  const [drivetrain, setDrivetrain] = useState('FWD');
   const [images, setImages] = useState<File[]>([]);
 
   const [search, setSearch] = useState('');
@@ -195,6 +199,10 @@ function App() {
         seller_phone: sellerPhone,
         description,
         listing_type: listingType,
+        condition,
+        fuel_type: fuelType,
+        transmission,
+        drivetrain,
         image_urls: imageUrls,
         status: 'active',
       });
@@ -210,6 +218,10 @@ function App() {
       setSellerPhone('');
       setDescription('');
       setImages([]);
+      setCondition('Foreign Used');
+      setFuelType('Petrol');
+      setTransmission('Automatic');
+      setDrivetrain('FWD');
 
       await loadVehicles();
       await loadMyVehicles();
@@ -245,6 +257,10 @@ function App() {
       location: vehicle.location,
       seller_phone: vehicle.seller_phone || '',
       description: vehicle.description || '',
+      condition: vehicle.condition || 'Foreign Used',
+      fuel_type: vehicle.fuel_type || 'Petrol',
+      transmission: vehicle.transmission || 'Automatic',
+      drivetrain: vehicle.drivetrain || 'FWD',
     });
   }
 
@@ -265,6 +281,10 @@ function App() {
         location: editForm.location,
         seller_phone: editForm.seller_phone,
         description: editForm.description,
+        condition: editForm.condition,
+        fuel_type: editForm.fuel_type,
+        transmission: editForm.transmission,
+        drivetrain: editForm.drivetrain,
       })
       .eq('id', editingId)
       .eq('seller_id', user.id);
@@ -486,6 +506,48 @@ function App() {
                 </p>
 
                 <p>
+                  <label>Vehicle Condition</label>
+                  <select value={condition} onChange={e => setCondition(e.target.value)}>
+                    <option value="Brand New">Brand New</option>
+                    <option value="Foreign Used">Foreign Used</option>
+                    <option value="Local Used">Local Used</option>
+                  </select>
+                </p>
+
+                <p>
+                  <label>Fuel Type</label>
+                  <select value={fuelType} onChange={e => setFuelType(e.target.value)}>
+                    <option value="Petrol">Petrol</option>
+                    <option value="Diesel">Diesel</option>
+                    <option value="Hybrid">Hybrid</option>
+                    <option value="Plug-in Hybrid">Plug-in Hybrid</option>
+                    <option value="Electric">Electric</option>
+                  </select>
+                </p>
+
+                <p>
+                  <label>Transmission</label>
+                  <select value={transmission} onChange={e => setTransmission(e.target.value)}>
+                    <option value="Automatic">Automatic</option>
+                    <option value="Manual">Manual</option>
+                    <option value="CVT">CVT</option>
+                    <option value="DCT">DCT</option>
+                  </select>
+                </p>
+
+                <p>
+                  <label>Drivetrain</label>
+                  <select value={drivetrain} onChange={e => setDrivetrain(e.target.value)}>
+                    <option value="FWD">FWD</option>
+                    <option value="2WD">2WD</option>
+                    <option value="RWD">RWD</option>
+                    <option value="AWD">AWD</option>
+                    <option value="4WD">4WD</option>
+                  </select>
+                </p>
+
+                <p>
+                  <label>Listing Type</label>
                   <select value={listingType} onChange={e => setListingType(e.target.value)}>
                     <option value="sale">For Sale</option>
                     <option value="rent">For Rent</option>
@@ -533,6 +595,10 @@ function App() {
                       <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
                       <p>KSh {Number(vehicle.price).toLocaleString()}</p>
                       <p>Location: {vehicle.location}</p>
+                      <p>Condition: {vehicle.condition || 'Not specified'}</p>
+                      <p>Fuel: {vehicle.fuel_type || 'Not specified'}</p>
+                      <p>Transmission: {vehicle.transmission || 'Not specified'}</p>
+                      <p>Drivetrain: {vehicle.drivetrain || 'Not specified'}</p>
                       <p>Status: <strong>{vehicle.status}</strong></p>
 
                       {editingId === vehicle.id ? (
@@ -557,6 +623,43 @@ function App() {
 
                           <input placeholder="WhatsApp number" value={editForm.seller_phone}
                             onChange={e => setEditForm({ ...editForm, seller_phone: e.target.value })} />
+
+                          <label>Condition</label>
+                          <select value={editForm.condition}
+                            onChange={e => setEditForm({ ...editForm, condition: e.target.value })}>
+                            <option value="Brand New">Brand New</option>
+                            <option value="Foreign Used">Foreign Used</option>
+                            <option value="Local Used">Local Used</option>
+                          </select>
+
+                          <label>Fuel Type</label>
+                          <select value={editForm.fuel_type}
+                            onChange={e => setEditForm({ ...editForm, fuel_type: e.target.value })}>
+                            <option value="Petrol">Petrol</option>
+                            <option value="Diesel">Diesel</option>
+                            <option value="Hybrid">Hybrid</option>
+                            <option value="Plug-in Hybrid">Plug-in Hybrid</option>
+                            <option value="Electric">Electric</option>
+                          </select>
+
+                          <label>Transmission</label>
+                          <select value={editForm.transmission}
+                            onChange={e => setEditForm({ ...editForm, transmission: e.target.value })}>
+                            <option value="Automatic">Automatic</option>
+                            <option value="Manual">Manual</option>
+                            <option value="CVT">CVT</option>
+                            <option value="DCT">DCT</option>
+                          </select>
+
+                          <label>Drivetrain</label>
+                          <select value={editForm.drivetrain}
+                            onChange={e => setEditForm({ ...editForm, drivetrain: e.target.value })}>
+                            <option value="FWD">FWD</option>
+                            <option value="2WD">2WD</option>
+                            <option value="RWD">RWD</option>
+                            <option value="AWD">AWD</option>
+                            <option value="4WD">4WD</option>
+                          </select>
 
                           <textarea placeholder="Description" value={editForm.description}
                             onChange={e => setEditForm({ ...editForm, description: e.target.value })} />
@@ -674,6 +777,10 @@ function App() {
 
                 <p>📍 {vehicle.location}</p>
                 {vehicle.mileage && <p>🛣️ {Number(vehicle.mileage).toLocaleString()} km</p>}
+                <p>Condition: {vehicle.condition || 'Not specified'}</p>
+                <p>Fuel: {vehicle.fuel_type || 'Not specified'}</p>
+                <p>Transmission: {vehicle.transmission || 'Not specified'}</p>
+                <p>Drivetrain: {vehicle.drivetrain || 'Not specified'}</p>
                 <p>{vehicle.description}</p>
 
                 {vehicle.seller_phone ? (
