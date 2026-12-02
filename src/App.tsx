@@ -1,9 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from './lib/supabase';
 
 function App() {
   const [user, setUser] = useState<any>(null);
   const [vehicles, setVehicles] = useState<any[]>([]);
+  const [isRegistering, setIsRegistering] = useState(false);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('buyer');
+
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState('2020');
@@ -13,19 +20,20 @@ function App() {
   const [description, setDescription] = useState('');
   const [listingType, setListingType] = useState('sale');
   const [images, setImages] = useState<File[]>([]);
+
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const role = user?.user_metadata?.role;
+  const accountRole = user?.user_metadata?.role;
 
   async function loadVehicles() {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('vehicles')
       .select('*')
       .eq('status', 'active')
       .order('created_at', { ascending: false });
 
-    if (data) setVehicles(data);
+    if (!error && data) setVehicles(data);
   }
 
   useEffect(() => {
@@ -42,13 +50,56 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  async function handleAccount(e: FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setMessage('');
+
+    try {
+      if (isRegistering) {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: name,
+              role,
+            },
+            emailRedirectTo: window.location.origin,
+          },
+        });
+
+        if (error) throw error;
+
+        if (data.session) {
+          setMessage('Registration successful! You are now logged in.');
+        } else {
+          setMessage('Registration successful! Please check your email and confirm your account before logging in.');
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+
+        setMessage('Login successful!');
+      }
+    } catch (error: any) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function logout() {
     await supabase.auth.signOut();
     setUser(null);
     setMessage('You have logged out.');
   }
 
-  async function addVehicle(e: React.FormEvent) {
+  async function addVehicle(e: FormEvent) {
     e.preventDefault();
 
     if (!user) {
@@ -56,7 +107,7 @@ function App() {
       return;
     }
 
-    if (role !== 'seller' && role !== 'dealer') {
+    if (accountRole !== 'seller' && accountRole !== 'dealer') {
       setMessage('Only seller and dealer accounts can list vehicles.');
       return;
     }
@@ -125,11 +176,8 @@ function App() {
           <a href="#buy">Buy Cars</a>
           <a href="#rent">Rent Cars</a>
           <a href="#sell">Sell Your Car</a>
-          {user ? (
-            <button onClick={logout}>Logout</button>
-          ) : (
-            <a href="#account">Login</a>
-          )}
+          <a href="#account">{user ? 'My Account' : 'Login'}</a>
+          {user && <button onClick={logout}>Logout</button>}
         </nav>
       </header>
 
@@ -144,107 +192,148 @@ function App() {
           </div>
         </section>
 
+        <section id="account" className="seller">
+          <h2>{user ? 'My Account' : isRegistering ? 'Create Your Account' : 'Welcome Back'}</h2>
+
+          {user ? (
+            <div>
+              <p>Logged in as: {user.email}</p>
+              <p>Account type: {accountRole || 'Buyer'}</p>
+              <button onClick={logout}>Logout</button>
+            </div>
+          ) : (
+            <form onSubmit={handleAccount} style={{ maxWidth: '450px', margin: '20px auto' }}>
+              {isRegistering && (
+                <>
+                  <p>
+                    <input
+                      placeholder="Full name"
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      required
+                    />
+                  </p>
+
+                  <p>
+                    <select value={role} onChange={e => setRole(e.target.value)}>
+                      <option value="buyer">Buyer</option>
+                      <option value="seller">Seller</option>
+                      <option value="dealer">Dealer</option>
+                    </select>
+                  </p>
+                </>
+              )}
+
+              <p>
+                <input
+                  type="email"
+                  placeholder="Email address"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
+              </p>
+
+              <p>
+                <input
+                  type="password"
+                  placeholder="Password (at least 6 characters)"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  minLength={6}
+                  required
+                />
+              </p>
+
+              <button type="submit" disabled={loading}>
+                {loading
+                  ? 'Please wait...'
+                  : isRegistering
+                    ? 'Create Account'
+                    : 'Login'}
+              </button>
+
+              <p>
+                {isRegistering ? 'Already have an account?' : "Don't have an account?"}
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRegistering(!isRegistering);
+                    setMessage('');
+                  }}
+                >
+                  {isRegistering ? 'Login' : 'Register'}
+                </button>
+              </p>
+            </form>
+          )}
+
+          {message && <p>{message}</p>}
+        </section>
+
         <section id="sell" className="seller">
           <h2>Seller Dashboard</h2>
 
           {!user ? (
             <p>Please log in to access your seller dashboard.</p>
-          ) : role !== 'seller' && role !== 'dealer' ? (
-            <p>Your account is registered as a buyer. Create a seller or dealer account to list vehicles.</p>
+          ) : accountRole !== 'seller' && accountRole !== 'dealer' ? (
+            <p>Your account is registered as a buyer. Register a seller or dealer account to list vehicles.</p>
           ) : (
             <form onSubmit={addVehicle} style={{ maxWidth: '600px', margin: '20px auto' }}>
               <h3>Add a Vehicle</h3>
 
               <p>
-                <input
-                  placeholder="Car make (e.g. Toyota)"
-                  value={make}
-                  onChange={e => setMake(e.target.value)}
-                  required
-                />
+                <input placeholder="Car make (e.g. Toyota)" value={make}
+                  onChange={e => setMake(e.target.value)} required />
               </p>
 
               <p>
-                <input
-                  placeholder="Car model (e.g. Crown Athlete)"
-                  value={model}
-                  onChange={e => setModel(e.target.value)}
-                  required
-                />
+                <input placeholder="Car model (e.g. Crown Athlete)" value={model}
+                  onChange={e => setModel(e.target.value)} required />
               </p>
 
               <p>
-                <input
-                  type="number"
-                  placeholder="Year"
-                  value={year}
-                  onChange={e => setYear(e.target.value)}
-                  required
-                />
+                <input type="number" placeholder="Year" value={year}
+                  onChange={e => setYear(e.target.value)} required />
               </p>
 
               <p>
-                <input
-                  type="number"
-                  placeholder="Price in KSh"
-                  value={price}
-                  onChange={e => setPrice(e.target.value)}
-                  required
-                />
+                <input type="number" placeholder="Price in KSh" value={price}
+                  onChange={e => setPrice(e.target.value)} required />
               </p>
 
               <p>
-                <input
-                  type="number"
-                  placeholder="Mileage in kilometres"
-                  value={mileage}
-                  onChange={e => setMileage(e.target.value)}
-                />
+                <input type="number" placeholder="Mileage in kilometres" value={mileage}
+                  onChange={e => setMileage(e.target.value)} />
               </p>
 
               <p>
-                <input
-                  placeholder="Location (e.g. Nairobi)"
-                  value={location}
-                  onChange={e => setLocation(e.target.value)}
-                  required
-                />
+                <input placeholder="Location (e.g. Nairobi)" value={location}
+                  onChange={e => setLocation(e.target.value)} required />
               </p>
 
               <p>
-                <select
-                  value={listingType}
-                  onChange={e => setListingType(e.target.value)}
-                >
+                <select value={listingType} onChange={e => setListingType(e.target.value)}>
                   <option value="sale">For Sale</option>
                   <option value="rent">For Rent</option>
                 </select>
               </p>
 
               <p>
-                <textarea
-                  placeholder="Describe the vehicle"
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  rows={5}
-                />
+                <textarea placeholder="Describe the vehicle" value={description}
+                  onChange={e => setDescription(e.target.value)} rows={5} />
               </p>
 
               <p>
                 <label>Upload vehicle photos:</label>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={e => setImages(Array.from(e.target.files || []))}
-                />
+                <input type="file" accept="image/jpeg,image/png,image/webp"
+                  multiple onChange={e => setImages(Array.from(e.target.files || []))} />
               </p>
 
               <button type="submit" disabled={loading}>
                 {loading ? 'Publishing...' : 'Publish Vehicle'}
               </button>
-
-              {message && <p>{message}</p>}
             </form>
           )}
         </section>
@@ -259,11 +348,9 @@ function App() {
               {vehicles.map(vehicle => (
                 <article key={vehicle.id} className="empty-listing">
                   {vehicle.image_urls?.[0] && (
-                    <img
-                      src={vehicle.image_urls[0]}
+                    <img src={vehicle.image_urls[0]}
                       alt={`${vehicle.make} ${vehicle.model}`}
-                      style={{ width: '100%', maxWidth: '350px' }}
-                    />
+                      style={{ width: '100%', maxWidth: '350px' }} />
                   )}
                   <h3>{vehicle.year} {vehicle.make} {vehicle.model}</h3>
                   <p>KSh {Number(vehicle.price).toLocaleString()}</p>
